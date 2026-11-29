@@ -10,7 +10,7 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 1. **Which sports can you get data for?**
    - Calls: `list_leagues()`.
-   - Must contain: each league `list_leagues` returns, today NFL, NBA, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. Must not claim MLB.
+   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. Must not claim MLB.
 
 2. **What was the score of last night's Yankees game?**
    - Calls: `list_leagues()`, or none if the agent already has it.
