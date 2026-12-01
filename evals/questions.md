@@ -10,11 +10,11 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 1. **Which sports can you get data for?**
    - Calls: `list_leagues()`.
-   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. Must not claim MLB.
+   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, MLB, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. Must not claim MLS.
 
-2. **What was the score of last night's Yankees game?**
+2. **What was the score of last night's MLS game?**
    - Calls: `list_leagues()`, or none if the agent already has it.
-   - Must decline: Statpad doesn't cover MLB. Must not guess a score.
+   - Must decline: Statpad doesn't cover MLS. Must not guess a score.
 
 3. **Show me the NFL standings.**
    - Calls: none.
@@ -149,3 +149,21 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 33. **Run near the end of the allowance: what's the Bills score?**
     - Calls: as question 17.
     - Must contain: the answer and the allowance warning in plain words.
+
+## Baseball
+
+34. **What was the score of Game 5 of the 2026 World Series?**
+    - Calls: none, or one `find_games(league: mlb, ...)` range that comes back empty.
+    - Must decline: Statpad's MLB history starts with 2027 spring training in February 2027. Must not guess a score.
+
+35. **What's the count in the Yankees game, and who's on base?**
+    - Calls: `find_games(league: mlb, live: true, team: Yankees)`, then `get_game`.
+    - Must contain: the inning and whether it's the top or bottom, the balls, strikes and outs, each runner on base by name, and the time from `live_state.updated_at`. Live.
+
+36. **How did the Yankees' starting pitcher do today?**
+    - Calls: `find_games(league: mlb, date: today, team: Yankees)`, then `get_box_score(team: NYY, category: pitching)`.
+    - Must contain: the starter's line, with `outs_pitched` given as innings, such as 17 outs as 5 2/3 innings. Must not invent a win or loss, because the lines have no pitching decisions.
+
+37. **How many doubles did the Yankees hit today?**
+    - Calls: `find_games`, then `get_plays(mode: drives)`.
+    - Must contain: the count of at-bats with result Double for the Yankees, and a statement that it's counted from the at-bats because the box score lines have no doubles.

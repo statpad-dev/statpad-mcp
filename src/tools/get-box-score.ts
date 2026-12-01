@@ -20,6 +20,8 @@ const RANK_BY: Record<string, string[]> = {
   punt_returns: ['yards', 'returns'],
   soccer: ['total_goals', 'goal_assists', 'saves', 'shots_on_target', 'total_shots'],
   basketball: ['points', 'rebounds', 'assists'],
+  batting: ['hits', 'rbi', 'runs'],
+  pitching: ['outs_pitched', 'strikeouts'],
   skaters: ['goals', 'assists', 'shots_on_goal'],
   goalies: ['saves', 'shots_against'],
 };
@@ -42,7 +44,7 @@ interface Line extends z.output<typeof lineSchema> {
 export const getBoxScore = defineTool({
   name: 'get_box_score',
   title: 'Get a box score',
-  description: `Get the player stat lines of one game, grouped by stat category, with player names and teams. Filter with team, an id or abbreviation; player, part of a name, ignoring accents; and category, such as ${KNOWN_CATEGORIES.join(', ')}. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. Statpad doesn't fill team totals or score by period yet. For a team total, add up that team's player lines for the category, and say the total is summed from player lines.`,
+  description: `Get the player stat lines of one game, grouped by stat category, with player names and teams. Filter with team, an id or abbreviation; player, part of a name, ignoring accents; and category, such as ${KNOWN_CATEGORIES.join(', ')}. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Statpad doesn't fill team totals or score by period yet. For a team total, add up that team's player lines for the category, and say the total is summed from player lines.`,
   input: z.object({
     league: leagueArg,
     game_id: gameIdArg,

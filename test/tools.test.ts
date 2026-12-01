@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { MAX_TOKENS, TARGET_TOKENS } from '../src/output.js';
 import { connect, type Harness, type HarnessOptions } from './helpers/harness.js';
-import { EPL_GAME, fixture, json, NBA_GAME, NCAAF_GAME, NFL_GAME, NHL_GAME } from './helpers/stub.js';
+import { EPL_GAME, fixture, json, MLB_GAME, NBA_GAME, NCAAF_GAME, NFL_GAME, NHL_GAME } from './helpers/stub.js';
 
 let h: Harness | undefined;
 async function open(options: HarnessOptions = {}): Promise<Harness> {
@@ -156,6 +156,43 @@ describe('get_game', () => {
     ).call('get_game', { league: 'nhl', game_id: NHL_GAME });
     expect(result.json.live_state.hockey).toEqual({ home_shootout: 1, away_shootout: 2 });
   });
+
+  it('returns a final baseball game with the inning half and no clock, in one request', async () => {
+    const result = await (await open()).call('get_game', { league: 'mlb', game_id: MLB_GAME });
+    expect(result.json).toMatchObject({
+      status: 'complete',
+      title: 'World Series - Game 5',
+      started_at: '2026-10-29T00:08:58Z',
+      ended_at: '2026-10-29T03:13:13Z',
+      away: { alias: 'MIL', name: 'Milwaukee Brewers' },
+      home: { alias: 'TB' },
+      away_score: 4,
+      home_score: 1,
+    });
+    expect(result.json.live_state).toEqual({
+      period: 9,
+      period_half: 'bottom',
+      away_score: 4,
+      home_score: 1,
+      baseball: { balls: 0, strikes: 0, outs: 3 },
+      updated_at: '2026-12-01T20:44:42.833906Z',
+    });
+    expect(result.requests).toHaveLength(1);
+  });
+
+  it('names the runners on base from the game roster', async () => {
+    const detail = fixture<{ live_state: Record<string, unknown> }>('mlb-brewers-at-rays/game.json');
+    detail.live_state = {
+      ...detail.live_state,
+      baseball: { balls: 2, strikes: 1, outs: 1, on_first: '01a2335a-41d3-7c70-b437-60f7ca5fb85a', on_second: null, on_third: '01a2335a-41d3-7c79-8b1c-e510fd098c2f' },
+    };
+    const result = await (
+      await open({ override: (url) => (url.pathname.endsWith(`/games/${MLB_GAME}`) ? json(detail) : undefined) })
+    ).call('get_game', { league: 'mlb', game_id: MLB_GAME });
+    expect(result.json.live_state.baseball).toEqual({ balls: 2, strikes: 1, outs: 1, on_first: 'Jackson Chourio', on_third: 'Christian Yelich' });
+    expect(result.requests).toHaveLength(2);
+    expect(new URL(result.requests[1]!.url).pathname).toBe(`/v1/mlb/games/${MLB_GAME}/roster`);
+  });
 });
 
 describe('get_box_score', () => {
@@ -224,6 +261,19 @@ describe('get_box_score', () => {
     expect(goals).toEqual([...goals].sort((a, b) => b - a));
     const goalies = result.json.categories.goalies as { stats: { saves: number } }[];
     expect(goalies.map((line) => line.stats.saves)).toEqual([27, 26]);
+  });
+
+  it('ranks baseball hitters by hits and pitchers by outs pitched', async () => {
+    const result = await (await open()).call('get_box_score', { league: 'mlb', game_id: MLB_GAME });
+    expect(result.tokens).toBeLessThanOrEqual(MAX_TOKENS);
+    expect(result.requests).toHaveLength(3);
+    expect(Object.keys(result.json.categories)).toEqual(['batting', 'pitching']);
+    expect(result.json.categories.batting[0]).toMatchObject({ player: 'Cooper Pratt', team: 'MIL', stats: { hits: 2, rbi: 2 } });
+    const pitching = result.json.categories.pitching as { player: string; team: string; position?: string; stats: { outs_pitched: number } }[];
+    expect(pitching[0]).toMatchObject({ player: 'Jacob Misiorowski', team: 'MIL', stats: { outs_pitched: 17, strikeouts: expect.any(Number) } });
+    expect(pitching[0]).not.toHaveProperty('jersey');
+    const outs = pitching.map((line) => line.stats.outs_pitched);
+    expect(outs).toEqual([...outs].sort((a, b) => b - a));
   });
 
   it('breaks basketball ties by rebounds, then assists', async () => {
@@ -338,6 +388,57 @@ describe('get_plays', () => {
       away_score: 85,
       home_score: 117,
     });
+  });
+
+  it('returns baseball scoring plays with the half of the inning', async () => {
+    const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'scoring' });
+    expect(result.json).toMatchObject({ total_plays: 445, count: 5 });
+    expect(result.json.plays[0]).toEqual({
+      period: 2,
+      period_half: 'top',
+      team: 'Milwaukee Brewers',
+      type: 'at_bat_result',
+      description: 'Pratt singled to center, Turang scored, Pratt thrown out at second, Frelick to third.',
+      away_score: 1,
+      home_score: 0,
+      points: 1,
+    });
+    expect(result.json.plays.at(-1)).toMatchObject({ period: 9, period_half: 'bottom', away_score: 4, home_score: 1 });
+  });
+
+  it('returns at-bats with the batter, pitcher, result and runs batted in', async () => {
+    const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives', limit: 50 });
+    expect(result.requests).toHaveLength(3);
+    expect(result.json.count).toBe(70);
+    expect(result.tokens).toBeLessThanOrEqual(MAX_TOKENS);
+    const atBats = result.json.drives as { kind: string; batter?: string; pitcher?: string }[];
+    expect(atBats.every((atBat) => atBat.kind === 'at_bat' && atBat.batter && atBat.pitcher && !atBat.batter.startsWith('01'))).toBe(true);
+    expect(atBats.at(-1)).toEqual({
+      kind: 'at_bat',
+      period: 9,
+      period_half: 'bottom',
+      team: 'Tampa Bay Rays',
+      result: expect.any(String),
+      batter: expect.any(String),
+      pitcher: expect.any(String),
+      rbi: expect.any(Number),
+      outs: 3,
+    });
+  });
+
+  it('trims the 70 at-bats to the latest that fit the default budget, and says so in at-bats', async () => {
+    const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives' });
+    expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(result.json.truncated).toBe(true);
+    expect(result.json.hint).toBe(`Showing the last ${result.json.drives.length} at-bats. Pass a limit for fewer.`);
+    expect(result.json.drives.at(-1)).toMatchObject({ period: 9, period_half: 'bottom', outs: 3 });
+  });
+
+  it('explains that a finished baseball game without at-bats has none', async () => {
+    const empty = (url: URL) => (url.pathname.endsWith('/play-groups') ? json({ data: [], next_cursor: null, seq: 579 }) : undefined);
+    const result = await (await open({ override: empty })).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives' });
+    expect(result.json.drives).toEqual([]);
+    expect(result.json.note).toContain('no at-bats for this game');
   });
 
   it('explains that basketball has no drives', async () => {

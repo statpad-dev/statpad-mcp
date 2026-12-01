@@ -1,4 +1,4 @@
-import type { GameDetail, LiveState, Play, Team } from '@statpad/sdk';
+import type { BaseballSituation, GameDetail, LiveState, Play, Team } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
 import type { CallContext } from '../context.js';
@@ -61,6 +61,7 @@ export const liveStateSchema = z.object({
   soccer: z.record(z.string(), scalar).optional().describe('Minute, stoppage time, formations, red cards and shoot-out score.'),
   basketball: z.record(z.string(), scalar).optional().describe('Timeouts and fouls.'),
   hockey: z.record(z.string(), scalar).optional().describe('Shootout goals, once a shootout starts.'),
+  baseball: z.record(z.string(), scalar).optional().describe('The count, outs and the runner on each base, by name.'),
   updated_at: z.string().describe('When Statpad last updated the live state. Quote it as the freshness of the data.'),
 });
 
@@ -68,6 +69,7 @@ export const playSchema = z.object({
   id: z.string().optional(),
   op: z.enum(['upsert', 'delete']).optional(),
   period: z.number().optional(),
+  period_half: z.string().optional().describe('top or bottom of the inning in baseball.'),
   clock: z.string().optional(),
   team: z.string().optional(),
   type: z.string().optional(),
@@ -93,13 +95,25 @@ export async function getGame(ctx: CallContext, league: string, gameId: string):
   return data;
 }
 
+/** The full names of the players in a game, by player id, from its roster. */
+export async function playerNames(ctx: CallContext, league: string, gameId: string): Promise<Map<string, string>> {
+  const { data } = await ctx.request((signal) => ctx.statpad.games.listGameRoster({ path: { league, game_id: gameId }, query: { limit: 500 }, signal }));
+  return new Map(data.players.map((player) => [player.id, player.full_name]));
+}
+
+/** Whether a live state has a baseball runner on base, whose name needs the game's roster. */
+export function hasRunners(state: LiveState | null | undefined): boolean {
+  const bases = state?.baseball;
+  return Boolean(bases && (bases.on_first || bases.on_second || bases.on_third));
+}
+
 /** One page of the league's teams, up to 500, which covers every league Statpad serves. */
 export async function listTeams(ctx: CallContext, league: string): Promise<{ teams: Team[]; complete: boolean }> {
   const { data } = await ctx.request((signal) => ctx.statpad.teams.listTeams({ path: { league }, query: { limit: 500 }, signal }));
   return { teams: data.data, complete: data.next_cursor === null };
 }
 
-export function liveStateView(state: LiveState, teams: TeamIndex): z.output<typeof liveStateSchema> {
+export function liveStateView(state: LiveState, teams: TeamIndex, players?: Map<string, string>): z.output<typeof liveStateSchema> {
   return dropNulls({
     period: state.period ?? undefined,
     period_half: state.period_half ?? undefined,
@@ -112,8 +126,14 @@ export function liveStateView(state: LiveState, teams: TeamIndex): z.output<type
     soccer: situation(state.soccer),
     basketball: situation(state.basketball),
     hockey: situation(state.hockey),
+    baseball: situation(state.baseball ? namedRunners(state.baseball, players) : null),
     updated_at: state.updated_at,
   });
+}
+
+function namedRunners(bases: BaseballSituation, players: Map<string, string> | undefined): BaseballSituation {
+  const name = (id: string | null) => (id === null ? null : (players?.get(id) ?? id));
+  return { ...bases, on_first: name(bases.on_first), on_second: name(bases.on_second), on_third: name(bases.on_third) };
 }
 
 function situation(block: object | null | undefined): Record<string, number | string> | undefined {
@@ -126,6 +146,7 @@ function situation(block: object | null | undefined): Record<string, number | st
 export function playView(play: Play, teams: TeamIndex): PlayView {
   return dropNulls({
     period: play.period,
+    period_half: play.period_half ?? undefined,
     clock: playClock(play),
     team: teams.name(play.team_id),
     type: play.type,

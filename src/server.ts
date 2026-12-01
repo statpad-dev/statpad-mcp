@@ -24,13 +24,13 @@ export interface StatpadMcpOptions {
   timeoutMs?: number;
 }
 
-export const INSTRUCTIONS = `Statpad is a live sports data API. These tools read its schedules, live game state, play-by-play, drives and box scores. Every tool is read-only.
+export const INSTRUCTIONS = `Statpad is a live sports data API. These tools read its schedules, live game state, play-by-play, drives, at-bats and box scores. Every tool is read-only.
 
-Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Collection started in November 2026, so there are no earlier games or seasons.
+Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. There are no earlier games or seasons.
 
-Not available. Say so plainly instead of guessing or using memory: standings, injuries, transactions, depth charts, team rosters, betting odds, season stats and leaders, player profiles and player search. Box scores have player lines only, with no team totals and no score by period. If you add up player lines for a team total, say that you did.
+Not available. Say so plainly instead of guessing or using memory: standings, injuries, transactions, depth charts, team rosters, betting odds, season stats and leaders, player profiles and player search. Box scores have player lines only, with no team totals and no score by period. If you add up player lines for a team total, say that you did. MLB box score lines have no doubles, triples, stolen bases or pitching decisions, so count doubles and triples from the at-bats' result in get_plays mode drives and say that you did. Pitch counts are missing from the lines in some MLB games, such as some spring training games.
 
-Workflow. find_games returns game ids, and find_teams returns team ids. With a game id, get_game gives the score and live situation, get_plays the recent or scoring plays and the drives, and get_box_score the player stats.
+Workflow. find_games returns game ids, and find_teams returns team ids. With a game id, get_game gives the score and live situation, get_plays the recent or scoring plays and the drives or at-bats, and get_box_score the player stats.
 
 Dates and times. find_games reads date as a schedule day in tz, which defaults to America/New_York, and resolves today, yesterday and tomorrow in that zone. Timestamps in results are UTC unless the field is local_time. Statpad lists every game the league has published with both teams known, through the end of its season. A game whose teams aren't known yet, such as a playoff game, isn't listed until they are.
 
