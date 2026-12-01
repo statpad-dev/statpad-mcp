@@ -406,31 +406,50 @@ describe('get_plays', () => {
     expect(result.json.plays.at(-1)).toMatchObject({ period: 9, period_half: 'bottom', away_score: 4, home_score: 1 });
   });
 
-  it('returns at-bats with the batter, pitcher, result and runs batted in', async () => {
-    const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives', limit: 50 });
+  it('reads every at-bat of a game with limit 150, with the batter, pitcher, result and runs batted in', async () => {
+    const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives', limit: 150 });
     expect(result.requests).toHaveLength(3);
-    expect(result.json.count).toBe(70);
     expect(result.tokens).toBeLessThanOrEqual(MAX_TOKENS);
-    const atBats = result.json.drives as { kind: string; batter?: string; pitcher?: string }[];
-    expect(atBats.every((atBat) => atBat.kind === 'at_bat' && atBat.batter && atBat.pitcher && !atBat.batter.startsWith('01'))).toBe(true);
+    expect(result.json).toMatchObject({ count: 70 });
+    expect(result.json.truncated).toBeUndefined();
+    const atBats = result.json.drives as { kind: string; result?: string; batter?: string }[];
+    expect(atBats).toHaveLength(70);
+    expect(atBats.filter((atBat) => atBat.result === 'Double')).toHaveLength(4);
+    expect(atBats.find((atBat) => atBat.batter === 'Cooper Pratt' && atBat.result === 'Single')).toEqual({
+      kind: 'at_bat',
+      period: 2,
+      period_half: 'top',
+      team: 'Milwaukee Brewers',
+      result: 'Single',
+      batter: 'Cooper Pratt',
+      pitcher: 'Drew Rasmussen',
+      rbi: 1,
+      outs: 2,
+    });
     expect(atBats.at(-1)).toEqual({
       kind: 'at_bat',
       period: 9,
       period_half: 'bottom',
       team: 'Tampa Bay Rays',
-      result: expect.any(String),
-      batter: expect.any(String),
-      pitcher: expect.any(String),
-      rbi: expect.any(Number),
+      result: 'Ground Out',
+      batter: 'Richie Palacios',
+      pitcher: 'Trevor Megill',
+      rbi: 0,
       outs: 3,
     });
+  });
+
+  it('takes a limit over 50 only in mode drives', async () => {
+    const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'scoring', limit: 150 });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('limit');
   });
 
   it('trims the 70 at-bats to the latest that fit the default budget, and says so in at-bats', async () => {
     const result = await (await open()).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives' });
     expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
     expect(result.json.truncated).toBe(true);
-    expect(result.json.hint).toBe(`Showing the last ${result.json.drives.length} at-bats. Pass a limit for fewer.`);
+    expect(result.json.hint).toBe(`Showing the last ${result.json.drives.length} of 70 at-bats. Pass limit, up to 150, to read them all.`);
     expect(result.json.drives.at(-1)).toMatchObject({ period: 9, period_half: 'bottom', outs: 3 });
   });
 

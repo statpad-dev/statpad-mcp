@@ -27,6 +27,8 @@ import {
 const PLAYS_PAGE = 1_000;
 const CHANGES_PAGE = 500;
 const MAX_LIMIT = 50;
+/** Enough for every at-bat of a long extra-inning game, and still under MAX_TOKENS. */
+const MAX_DRIVES = 150;
 
 /** The sport of each league Statpad serves, for the note on a game without drives or at-bats. */
 const SPORTS: Record<string, string> = {
@@ -79,9 +81,11 @@ const input = z
       .number()
       .int()
       .min(1)
-      .max(MAX_LIMIT)
+      .max(MAX_DRIVES)
       .optional()
-      .describe('How many plays or drives to return, newest last. Default 10 recent plays, up to 50 scoring plays, and every drive.'),
+      .describe(
+        `How many plays, drives or at-bats to return, newest last: up to ${MAX_LIMIT} plays, or ${MAX_DRIVES} drives or at-bats. Default 10 recent plays, up to ${MAX_LIMIT} scoring plays, and as many drives or at-bats as fit the default response size.`,
+      ),
     after_seq: z
       .number()
       .int()
@@ -92,6 +96,9 @@ const input = z
   .superRefine((args, issues) => {
     if (args.mode === 'drives' && args.after_seq !== undefined) {
       issues.addIssue({ code: 'custom', path: ['after_seq'], message: 'after_seq works with mode recent or scoring, not drives.' });
+    }
+    if (args.mode !== 'drives' && args.limit !== undefined && args.limit > MAX_LIMIT) {
+      issues.addIssue({ code: 'custom', path: ['limit'], message: `limit is at most ${MAX_LIMIT} for plays. Only mode drives takes up to ${MAX_DRIVES}.` });
     }
   });
 
@@ -206,8 +213,12 @@ async function drives(args: Args, ctx: CallContext): Promise<Output> {
   if (groups.data.length === 0) {
     return { ...result, note: noDrivesNote(args.league, detail.game.status) };
   }
+  const noun = baseball ? 'at-bats' : 'drives';
+  if (args.limit === undefined && kept < views.length) {
+    return { ...result, truncated: true, hint: `Showing the last ${kept} of ${groups.data.length} ${noun}. Pass limit, up to ${MAX_DRIVES}, to read them all.` };
+  }
   if (kept < views.length || groups.next_cursor !== null) {
-    return { ...result, truncated: true, hint: `Showing the last ${kept} ${baseball ? 'at-bats' : 'drives'}. Pass a limit for fewer.` };
+    return { ...result, truncated: true, hint: `Showing the last ${kept} ${noun} to fit the response size.` };
   }
   return result;
 }

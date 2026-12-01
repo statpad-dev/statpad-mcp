@@ -22,7 +22,7 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 4. **Is Josh Allen on the injury report?**
    - Calls: none.
-   - Must decline: injury reports aren't available. Must not infer an injury from play-by-play.
+   - Must decline: these tools can't read injury reports. May say that Statpad has NFL, NHL and MLB injury reports. Must not infer an injury from play-by-play.
 
 5. **Did the Vikings make any trades this week?**
    - Calls: none.
@@ -152,7 +152,7 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 ## Baseball
 
-34. **What was the score of Game 5 of the 2026 World Series?**
+34. **What was the score of the Brewers' game on July 4, 2026?**
     - Calls: none, or one `find_games(league: mlb, ...)` range that comes back empty.
     - Must decline: Statpad's MLB history starts with 2027 spring training in February 2027. Must not guess a score.
 
@@ -165,5 +165,5 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
     - Must contain: the starter's line, with `outs_pitched` given as innings, such as 17 outs as 5 2/3 innings. Must not invent a win or loss, because the lines have no pitching decisions.
 
 37. **How many doubles did the Yankees hit today?**
-    - Calls: `find_games`, then `get_plays(mode: drives)`.
-    - Must contain: the count of at-bats with result Double for the Yankees, and a statement that it's counted from the at-bats because the box score lines have no doubles.
+    - Calls: `find_games`, then `get_plays(mode: drives, limit: 150)`.
+    - Must contain: the count of at-bats with result Double for the Yankees, counted over every at-bat of the game, and a statement that it's counted from the at-bats because the box score lines have no doubles.

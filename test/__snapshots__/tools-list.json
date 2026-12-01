@@ -902,10 +902,10 @@
           ]
         },
         "limit": {
-          "description": "How many plays or drives to return, newest last. Default 10 recent plays, up to 50 scoring plays, and every drive.",
+          "description": "How many plays, drives or at-bats to return, newest last: up to 50 plays, or 150 drives or at-bats. Default 10 recent plays, up to 50 scoring plays, and as many drives or at-bats as fit the default response size.",
           "type": "integer",
           "minimum": 1,
-          "maximum": 50
+          "maximum": 150
         },
         "after_seq": {
           "description": "Only what changed after this seq, from an earlier result. Works with recent and scoring.",
