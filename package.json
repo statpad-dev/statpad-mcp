@@ -1,6 +1,6 @@
 {
   "name": "@statpad/mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "MCP server that gives AI agents read access to the Statpad live sports data API.",
   "license": "MIT",
   "type": "module",
@@ -22,6 +22,8 @@
     "soccer",
     "basketball",
     "nba",
+    "baseball",
+    "mlb",
     "college basketball",
     "hockey",
     "nhl",

@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.statpad-dev/statpad-mcp",
   "title": "Statpad",
-  "description": "Live NFL, NBA, WNBA, NHL, NCAA football and basketball, and European soccer scores and play-by-play.",
+  "description": "Live NFL, NBA, WNBA, MLB, NHL, NCAA football and basketball, and European soccer scores.",
   "websiteUrl": "https://statpad.dev/docs",
   "repository": {
     "url": "https://github.com/statpad-dev/statpad-mcp",
     "source": "github"
   },
-  "version": "0.1.4",
+  "version": "0.1.5",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@statpad/mcp",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "transport": {
         "type": "stdio"
       },

@@ -138,5 +138,49 @@
         "bytes": 54714
       }
     ]
+  },
+  {
+    "league": "mlb",
+    "dir": "mlb-brewers-at-rays",
+    "title": "Brewers at Rays",
+    "game_id": "01a2335a-41d3-7c5c-9a0b-5c565b0b6f26",
+    "kickoff": "2026-10-29T00:00:00Z",
+    "status": "complete",
+    "final_score": {
+      "away": {
+        "team": "Brewers",
+        "alias": "MIL",
+        "score": 4
+      },
+      "home": {
+        "team": "Rays",
+        "alias": "TB",
+        "score": 1
+      }
+    },
+    "changes": 579,
+    "plays": 445,
+    "files": [
+      {
+        "name": "boxscore.json",
+        "bytes": 14498
+      },
+      {
+        "name": "game.json",
+        "bytes": 2365
+      },
+      {
+        "name": "play-groups.json",
+        "bytes": 50258
+      },
+      {
+        "name": "plays.json",
+        "bytes": 622247
+      },
+      {
+        "name": "roster.json",
+        "bytes": 24608
+      }
+    ]
   }
 ]

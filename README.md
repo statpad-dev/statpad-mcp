@@ -3,7 +3,7 @@
 [![CI](https://github.com/statpad-dev/statpad-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/statpad-dev/statpad-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An MCP server that lets AI agents read [Statpad](https://statpad.dev), a live sports data API. Connect it to Claude, Cursor or any MCP client, and the agent can look up schedules, live scores and game situations, play-by-play, drives and box scores for the leagues on your plan.
+An MCP server that lets AI agents read [Statpad](https://statpad.dev), a live sports data API. Connect it to Claude, Cursor or any MCP client, and the agent can look up schedules, live scores and game situations, play-by-play, drives, at-bats and box scores for the leagues on your plan.
 
 It runs on your computer over stdio, needs Node.js 20 or later, and only reads data.
 
@@ -70,27 +70,30 @@ The server checks the key's format when it starts. If `STATPAD_API_KEY` is missi
 | `list_leagues` | The leagues your key can read, with each league's alias, name, sport and level. |
 | `find_teams` | Teams in one league and their ids, matched by name, city or abbreviation, ignoring case and accents. |
 | `find_games` | One league's games for a day, a time range of up to 31 days, or the games live right now, with ids, status, start time, teams and scores. It can narrow to one team. |
-| `get_game` | One game's status, score and live situation, such as period, clock, possession, and down and distance, with the time Statpad last updated it. |
+| `get_game` | One game's status, score and live situation, such as period, clock, possession, down and distance, or the count, outs and runners on base, with the time Statpad last updated it. |
 | `get_box_score` | Player stat lines grouped by category, filtered by team, player or category. |
-| `get_plays` | The latest plays, the scoring plays or the drives, and what changed since an earlier call. |
+| `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |
 
-Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
+Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
 
 Ask questions in your own words, such as "What's the score of the Bills game?", "Who led the Vikings in receiving on Sunday?" or "What happened on the last drive?". The agent picks the tools.
 
 ## What isn't available yet
 
-Statpad doesn't serve these yet. The server's instructions list them, so the agent tells you they're unavailable instead of guessing:
+The server can't read these yet. Its instructions list them, so the agent tells you they're unavailable instead of guessing:
 
 - standings
-- injuries and transactions
+- injuries, which Statpad's API has for the NFL, NHL and MLB but the server has no tool for yet
+- transactions
 - team rosters and depth charts
 - betting odds
 - season stats and league leaders
 - player profiles and player search
 - team totals and score by period in box scores
 
-For a team total, the agent can add up player lines, and it says when it did. Statpad started collecting each league in November 2026, so earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
+For a team total, the agent can add up player lines, and it says when it did. MLB box score lines don't have doubles, triples, stolen bases or pitching decisions yet, and some MLB games, such as some spring training games, have no pitch counts in the lines.
+
+Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. Earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
 
 ## Limits and budgets
 

@@ -349,7 +349,7 @@
   {
     "name": "get_game",
     "title": "Get a game",
-    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, or the minute and red cards in soccer. live_state.updated_at says how fresh it is. Also returns the teams, the venue and seq, the game's change-stream position, which get_plays takes as after_seq. started_at and ended_at aren't filled yet, so use status. Score by period is left out until Statpad fills it.",
+    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. Also returns the teams, the venue, started_at and ended_at once play starts and ends, and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -385,6 +385,12 @@
           "type": "string"
         },
         "scheduled_at": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "ended_at": {
           "type": "string"
         },
         "title": {
@@ -560,6 +566,24 @@
                 ]
               }
             },
+            "baseball": {
+              "description": "The count, outs and the runner on each base, by name.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "description": "A value Statpad defines as text."
+                  }
+                ]
+              }
+            },
             "updated_at": {
               "type": "string",
               "description": "When Statpad last updated the live state. Quote it as the freshness of the data."
@@ -642,7 +666,7 @@
   {
     "name": "get_box_score",
     "title": "Get a box score",
-    "description": "Get the player stat lines of one game, grouped by stat category, with player names and teams. Filter with team, an id or abbreviation; player, part of a name, ignoring accents; and category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, skaters, goalies. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. Statpad doesn't fill team totals or score by period yet. For a team total, add up that team's player lines for the category, and say the total is summed from player lines.",
+    "description": "Get the player stat lines of one game, grouped by stat category, with player names and teams. Filter with team, an id or abbreviation; player, part of a name, ignoring accents; and category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, batting, pitching, skaters, goalies. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Statpad doesn't fill team totals or score by period yet. For a team total, add up that team's player lines for the category, and say the total is summed from player lines.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -671,7 +695,7 @@
           "maxLength": 100
         },
         "category": {
-          "description": "Only this stat category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, skaters, goalies.",
+          "description": "Only this stat category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, batting, pitching, skaters, goalies.",
           "type": "string",
           "pattern": "^[a-z_]+$"
         }
@@ -851,7 +875,7 @@
   {
     "name": "get_plays",
     "title": "Get plays",
-    "description": "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns drives or at-bats with team, result, yards, points and time of possession, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
+    "description": "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result and runs batted in, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -878,10 +902,10 @@
           ]
         },
         "limit": {
-          "description": "How many plays or drives to return, newest last. Default 10 recent plays, up to 50 scoring plays, and every drive.",
+          "description": "How many plays, drives or at-bats to return, newest last: up to 50 plays, or 150 drives or at-bats. Default 10 recent plays, up to 50 scoring plays, and as many drives or at-bats as fit the default response size.",
           "type": "integer",
           "minimum": 1,
-          "maximum": 50
+          "maximum": 150
         },
         "after_seq": {
           "description": "Only what changed after this seq, from an earlier result. Works with recent and scoring.",
@@ -983,6 +1007,10 @@
               "period": {
                 "type": "number"
               },
+              "period_half": {
+                "description": "top or bottom of the inning in baseball.",
+                "type": "string"
+              },
               "clock": {
                 "type": "string"
               },
@@ -1020,11 +1048,29 @@
               "period": {
                 "type": "number"
               },
+              "period_half": {
+                "description": "top or bottom of the inning in baseball.",
+                "type": "string"
+              },
               "team": {
                 "type": "string"
               },
               "result": {
                 "type": "string"
+              },
+              "batter": {
+                "type": "string"
+              },
+              "pitcher": {
+                "description": "The pitcher on the mound when the at-bat ended.",
+                "type": "string"
+              },
+              "rbi": {
+                "type": "number"
+              },
+              "outs": {
+                "description": "Outs in the half-inning when the at-bat ended.",
+                "type": "number"
               },
               "plays": {
                 "type": "number"
@@ -1155,6 +1201,24 @@
             },
             "hockey": {
               "description": "Shootout goals, once a shootout starts.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "description": "A value Statpad defines as text."
+                  }
+                ]
+              }
+            },
+            "baseball": {
+              "description": "The count, outs and the runner on each base, by name.",
               "type": "object",
               "propertyNames": {
                 "type": "string"

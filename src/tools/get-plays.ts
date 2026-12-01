@@ -10,10 +10,12 @@ import {
   gameIdArg,
   gameTeams,
   getGame,
+  hasRunners,
   leagueArg,
   liveStateSchema,
   liveStateView,
   outputSchema,
+  playerNames,
   playSchema,
   type PlayView,
   playView,
@@ -25,13 +27,17 @@ import {
 const PLAYS_PAGE = 1_000;
 const CHANGES_PAGE = 500;
 const MAX_LIMIT = 50;
+/** More at-bats than a 9-inning game has. A long extra-inning game can still trim to MAX_TOKENS. */
+const MAX_DRIVES = 150;
 
-/** The sport of each league Statpad serves, for the note on a game without drives. */
+/** The sport of each league Statpad serves, for the note on a game without drives or at-bats. */
 const SPORTS: Record<string, string> = {
   nfl: 'football',
   ncaaf: 'football',
   nba: 'basketball',
   ncaab: 'basketball',
+  wnba: 'basketball',
+  mlb: 'baseball',
   nhl: 'hockey',
   epl: 'soccer',
   laliga: 'soccer',
@@ -40,14 +46,19 @@ const SPORTS: Record<string, string> = {
   ligue1: 'soccer',
 };
 
-/** Statuses after which a game gets no more drives. */
+/** Statuses after which a game gets no more drives or at-bats. */
 const FINISHED = new Set<GameDetail['game']['status']>(['complete', 'closed', 'cancelled']);
 
 const driveSchema = z.object({
   kind: z.string().describe('drive, at_bat or possession.'),
   period: z.number(),
+  period_half: z.string().optional().describe('top or bottom of the inning in baseball.'),
   team: z.string().optional(),
   result: z.string().optional(),
+  batter: z.string().optional(),
+  pitcher: z.string().optional().describe('The pitcher on the mound when the at-bat ended.'),
+  rbi: z.number().optional(),
+  outs: z.number().optional().describe('Outs in the half-inning when the at-bat ended.'),
   plays: z.number().optional(),
   yards: z.number().optional(),
   first_downs: z.number().optional(),
@@ -70,9 +81,11 @@ const input = z
       .number()
       .int()
       .min(1)
-      .max(MAX_LIMIT)
+      .max(MAX_DRIVES)
       .optional()
-      .describe('How many plays or drives to return, newest last. Default 10 recent plays, up to 50 scoring plays, and every drive.'),
+      .describe(
+        `How many plays, drives or at-bats to return, newest last: up to ${MAX_LIMIT} plays, or ${MAX_DRIVES} drives or at-bats. Default 10 recent plays, up to ${MAX_LIMIT} scoring plays, and as many drives or at-bats as fit the default response size.`,
+      ),
     after_seq: z
       .number()
       .int()
@@ -83,6 +96,9 @@ const input = z
   .superRefine((args, issues) => {
     if (args.mode === 'drives' && args.after_seq !== undefined) {
       issues.addIssue({ code: 'custom', path: ['after_seq'], message: 'after_seq works with mode recent or scoring, not drives.' });
+    }
+    if (args.mode !== 'drives' && args.limit !== undefined && args.limit > MAX_LIMIT) {
+      issues.addIssue({ code: 'custom', path: ['limit'], message: `limit is at most ${MAX_LIMIT} for plays. Only mode drives takes up to ${MAX_DRIVES}.` });
     }
   });
 
@@ -115,7 +131,7 @@ export const getPlays = defineTool({
   name: 'get_plays',
   title: 'Get plays',
   description:
-    "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns drives or at-bats with team, result, yards, points and time of possession, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
+    "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result and runs batted in, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
   input,
   output,
   async run(args, ctx) {
@@ -181,12 +197,14 @@ async function plays(args: Args, ctx: CallContext): Promise<Output> {
 
 async function drives(args: Args, ctx: CallContext): Promise<Output> {
   const path = { league: args.league, game_id: args.game_id };
-  const [detail, groups] = await Promise.all([
+  const baseball = SPORTS[args.league] === 'baseball';
+  const [detail, groups, players] = await Promise.all([
     getGame(ctx, args.league, args.game_id),
     ctx.request((signal) => ctx.statpad.playByPlay.listPlayGroups({ path, query: { limit: 500 }, signal })).then((r) => r.data),
+    baseball ? playerNames(ctx, args.league, args.game_id) : undefined,
   ]);
   const { index } = gameTeams(detail);
-  const views = groups.data.slice(-(args.limit ?? groups.data.length)).map((group) => driveView(group, index));
+  const views = groups.data.slice(-(args.limit ?? groups.data.length)).map((group) => driveView(group, index, players));
   const base = { ...header(args, detail), count: groups.data.length, seq: groups.seq };
   const build = (count: number) => ({ ...base, drives: views.slice(views.length - count) });
   const kept = fitCount(views.length, args.limit === undefined ? TARGET_TOKENS : MAX_TOKENS, build);
@@ -195,8 +213,12 @@ async function drives(args: Args, ctx: CallContext): Promise<Output> {
   if (groups.data.length === 0) {
     return { ...result, note: noDrivesNote(args.league, detail.game.status) };
   }
+  const noun = baseball ? 'at-bats' : 'drives';
+  if (args.limit === undefined && kept < views.length) {
+    return { ...result, truncated: true, hint: `Showing the last ${kept} of ${groups.data.length} ${noun}. Pass limit, up to ${MAX_DRIVES}, to read them all.` };
+  }
   if (kept < views.length || groups.next_cursor !== null) {
-    return { ...result, truncated: true, hint: `Showing the last ${kept} drives. Pass a limit for fewer.` };
+    return { ...result, truncated: true, hint: `Showing the last ${kept} ${noun} to fit the response size.` };
   }
   return result;
 }
@@ -206,6 +228,9 @@ function noDrivesNote(league: string, status: GameDetail['game']['status']): str
     case 'football':
       if (FINISHED.has(status)) return 'Statpad has no drives for this game. Use mode recent or scoring for its plays.';
       return 'This game has no drives yet. They appear once the first drive starts.';
+    case 'baseball':
+      if (FINISHED.has(status)) return 'Statpad has no at-bats for this game. Use mode recent or scoring for its plays.';
+      return 'This game has no at-bats yet. They appear once the first batter comes up.';
     case 'basketball':
       return 'Basketball has no drives, so use mode recent or scoring for this game.';
     case 'hockey':
@@ -217,14 +242,21 @@ function noDrivesNote(league: string, status: GameDetail['game']['status']): str
   }
 }
 
-function driveView(group: PlayGroup, teams: TeamIndex): z.output<typeof driveSchema> {
+function driveView(group: PlayGroup, teams: TeamIndex, players: Map<string, string> | undefined): z.output<typeof driveSchema> {
   const drive = group.football;
+  const atBat = group.baseball;
   const clock = (seconds: number | null | undefined) => (seconds === null || seconds === undefined ? undefined : formatClock(seconds));
+  const player = (id: string | undefined) => (id === undefined ? undefined : (players?.get(id) ?? id));
   return {
     kind: group.kind,
     period: group.period,
+    period_half: group.period_half ?? undefined,
     team: teams.name(group.team_id),
     result: group.result ?? undefined,
+    batter: player(atBat?.batter_id),
+    pitcher: player(atBat?.pitcher_id),
+    rbi: atBat?.rbi,
+    outs: atBat?.outs_after,
     plays: drive?.play_count ?? undefined,
     yards: drive?.yards ?? undefined,
     first_downs: drive?.first_downs ?? undefined,
@@ -255,11 +287,12 @@ async function changesSince(args: Args, afterSeq: number, ctx: CallContext): Pro
   const { index } = gameTeams(detail);
 
   if ('resync' in changes) {
+    const players = hasRunners(detail.live_state) ? await playerNames(ctx, args.league, args.game_id) : undefined;
     return {
       ...header(args, detail),
       after_seq: afterSeq,
       resync_required: true,
-      live_state: detail.live_state ? liveStateView(detail.live_state, index) : undefined,
+      live_state: detail.live_state ? liveStateView(detail.live_state, index, players) : undefined,
       plays: [],
       seq: detail.seq,
       note: `The change stream no longer holds after_seq ${afterSeq}${changes.minSeq === undefined ? '' : `, because its history now starts at ${changes.minSeq}`}. This result is a fresh read of the game instead. Resync: treat what you held as stale, and continue with after_seq set to this seq.`,
@@ -267,6 +300,8 @@ async function changesSince(args: Args, afterSeq: number, ctx: CallContext): Pro
   }
 
   const limit = args.limit ?? 10;
+  const runners = changes.data.some((change) => change.entity_type === 'live_state' && change.op === 'upsert' && hasRunners(change.payload as LiveState));
+  const players = runners ? await playerNames(ctx, args.league, args.game_id) : undefined;
   const build = (maxPlays: number) => {
     const collected = collect(changes, afterSeq, maxPlays, args.mode === 'scoring', index);
     return {
@@ -275,7 +310,7 @@ async function changesSince(args: Args, afterSeq: number, ctx: CallContext): Pro
       head_seq: changes.head_seq,
       caught_up: collected.seq >= changes.head_seq,
       plays: collected.plays,
-      live_state: collected.liveState ? liveStateView(collected.liveState, index) : undefined,
+      live_state: collected.liveState ? liveStateView(collected.liveState, index, players) : undefined,
       seq: collected.seq,
     };
   };
