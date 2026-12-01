@@ -27,7 +27,7 @@ import {
 const PLAYS_PAGE = 1_000;
 const CHANGES_PAGE = 500;
 const MAX_LIMIT = 50;
-/** Enough for every at-bat of a long extra-inning game, and still under MAX_TOKENS. */
+/** More at-bats than a 9-inning game has. A long extra-inning game can still trim to MAX_TOKENS. */
 const MAX_DRIVES = 150;
 
 /** The sport of each league Statpad serves, for the note on a game without drives or at-bats. */
