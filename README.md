@@ -69,8 +69,10 @@ The hosted server at `https://mcp.statpad.dev/mcp` speaks MCP over Streamable HT
 
 ### Claude Code
 
+Set `STATPAD_API_KEY` in your shell first, so the key doesn't land in your shell history. Claude Code stores the header in its own configuration.
+
 ```sh
-claude mcp add --transport http statpad https://mcp.statpad.dev/mcp --header "Authorization: Bearer sporty_..."
+claude mcp add --transport http statpad https://mcp.statpad.dev/mcp --header "Authorization: Bearer $STATPAD_API_KEY"
 ```
 
 ### Cursor
