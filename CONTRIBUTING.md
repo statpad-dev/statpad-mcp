@@ -42,7 +42,8 @@ npx @modelcontextprotocol/inspector -e STATPAD_API_KEY=sporty_... node dist/stdi
 - `src/server.ts` registers the tools on an `McpServer` and turns results and errors into tool results. `src/errors.ts` writes the error messages the model reads.
 - `src/stdio.ts` is the `npx` entry point. It checks `STATPAD_API_KEY` and serves `createStatpadMcpServer` over stdio.
 - `src/http.ts` is the remote entry. It takes the caller's key from `Authorization: Bearer`, refuses a request without one or with a key in the query string, and serves `createStatpadMcpServer` statelessly through `createMcpHandler`, one server per request.
-- `worker/index.ts` is the Cloudflare Worker behind `https://mcp.statpad.dev`. It serves `src/http.ts` at `/mcp`, redirects `/` to the docs and answers 404 to everything else. `wrangler.jsonc` configures it. It isn't part of the npm package.
+- `worker/index.ts` is the Cloudflare Worker behind `https://mcp.statpad.dev`. It serves `src/http.ts` at `/mcp`, the OAuth protected resource metadata at `/.well-known/oauth-protected-resource/mcp`, redirects `/` to the docs and answers 404 to everything else. `wrangler.jsonc` configures it. It isn't part of the npm package.
+- `worker/connector.ts` lets a client sign in instead of sending a key. The Statpad Clerk instance is the authorization server. A bearer token that doesn't start with `sporty_` must be a Clerk access token for `https://mcp.statpad.dev/mcp` with an expiry and a subject; the Worker verifies it and it goes nowhere else. The `ConnectorKeys` Durable Object, one per Clerk user, keeps that user's connector key AES-GCM encrypted. On first use it asks sporty-portal (`POST /v1/portal/connector-key`) for one, authenticated with the Worker's own `PORTAL_SERVICE_TOKEN` and naming only the user id, so concurrent first calls share one issuance. A key the API rejects is dropped unless a newer one has replaced it, and the next call gets a new one. The connector key never reaches the client.
 
 Keep a tool within 3 requests and its default result within about 2,000 tokens. The tests check both for every tool. The file `test/__snapshots__/tools-list.json` is the schema contract, so change a tool's description or schema only on purpose. After you review a change, `npx vitest run -u` rewrites the file.
 
@@ -73,7 +74,7 @@ git switch main && git pull && npm ci && npm run check
 npm run deploy
 ```
 
-It doesn't wait for an npm release, so a merged change reaches the hosted server when it's deployed. The Worker keeps its own log lines in Workers Logs and has invocation logs off, so request metadata, such as headers, isn't stored.
+It doesn't wait for an npm release, so a merged change reaches the hosted server when it's deployed. Sign-in stays off until both Worker secrets are set. `CONNECTOR_KEY_SECRET` holds 32 random bytes in base64, which encrypt the stored connector keys; changing it makes every stored key unreadable, so each user gets a new one on their next call. `PORTAL_SERVICE_TOKEN` is the same value as sporty-portal's `MCP_SERVICE_TOKEN`. Set each once with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" | npx wrangler secret put <NAME>`, and give the portal the same service token.
 
 ## Releases
 
