@@ -65,7 +65,13 @@ The server checks the key's format when it starts. If `STATPAD_API_KEY` is missi
 
 ## Use the hosted server
 
-The hosted server at `https://mcp.statpad.dev/mcp` speaks MCP over Streamable HTTP and serves the same tools as the package. Send your key in the `Authorization` header as `Bearer sporty_...`. A request without a key gets no data, and every tool call counts against your plan like any other request.
+The hosted server at `https://mcp.statpad.dev/mcp` speaks MCP over Streamable HTTP and serves the same tools as the package. Connect it either by signing in to Statpad, for apps that add a server by URL such as Claude and ChatGPT, or by sending your key in the `Authorization` header as `Bearer sporty_...`. A request without either gets no data, and every tool call counts against your plan like any other request.
+
+### Claude and ChatGPT
+
+In Claude, open **Settings → Connectors → Add custom connector**, name it Statpad and enter `https://mcp.statpad.dev/mcp`. In ChatGPT, turn on developer mode under **Settings → Apps → Advanced settings**, then create an app with the same URL and OAuth authentication. Sign in to Statpad with the account that holds your plan when the app asks.
+
+The first tool call creates a Statpad account for a new sign-in. The hosted server then keeps a key for your account, the MCP connector key, which the app never sees. It shares your plan's limits and doesn't count toward your plan's keys, and the Keys page shows when it was last used. To disconnect, remove the connector in the app.
 
 ### Claude Code
 
@@ -158,7 +164,7 @@ Every request the server sends counts against your plan like any other request, 
 
 The server runs on your computer. Your key stays in your MCP client's configuration and in the server's environment. The server sends the key only to `api.statpad.dev`, in the `Authorization` header, and never puts it in a tool result or a log line. It logs one line per tool call to stderr, with the tool name, request count, duration and size, and never the arguments or the data. At the `debug` level it also logs each request's path, which holds the league and any game or team id the tool asked for, but never its query string.
 
-The hosted server runs on Cloudflare Workers and keeps nothing between requests. It sends your key only to `api.statpad.dev`, in the `Authorization` header, and stores no key. It logs one line per tool call with the tool name, request count, duration, size and any error code, and never the key, the arguments or the data.
+The hosted server runs on Cloudflare Workers. It sends your key only to `api.statpad.dev`, in the `Authorization` header, and stores no key you send. When you sign in instead, it verifies the app's access token, which never reaches `api.statpad.dev`, and keeps your MCP connector key encrypted in Cloudflare Workers KV. It logs one line per tool call with the tool name, request count, duration, size and any error code, and never the key, the arguments or the data.
 
 The agent's questions and the data it reads go to whichever AI model your client uses, under that client's terms.
 
@@ -174,7 +180,7 @@ claude mcp add --transport http statpad-docs https://statpad.dev/docs/_mcp/serve
 
 | Result | What to do |
 | --- | --- |
-| `unauthorized` | Statpad doesn't accept the key. Copy a current key from the Keys page into `STATPAD_API_KEY`, or into the `Authorization` header for the hosted server, and restart the client. |
+| `unauthorized` | Statpad doesn't accept the key. Copy a current key from the Keys page into `STATPAD_API_KEY`, or into the `Authorization` header for the hosted server, and restart the client. If you signed in, try the call once more; if it fails again, reconnect Statpad in the app. |
 | `forbidden` | The key can't read that league. Either your plan doesn't include it, or the alias is wrong. `list_leagues` shows what the key can read. |
 | `rate_limited` | The account is sending requests too fast, perhaps from another app. Wait a few seconds. |
 | `quota_exhausted` | The account used this month's allowance. The result says when it renews, or you can upgrade the plan. |

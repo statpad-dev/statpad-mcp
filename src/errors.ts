@@ -56,7 +56,9 @@ function describeStatpadError(error: StatpadError, league: string | undefined, t
       return {
         error: 'unauthorized',
         message:
-          transport === 'http'
+          transport === 'http-oauth'
+            ? "Statpad rejected the key this MCP server holds for your Statpad sign-in, which happens when it's revoked on the Keys page at https://app.statpad.dev. The server gets a new one on the next call, so try once more. If that fails too, reconnect Statpad in the MCP client."
+            : transport === 'http'
             ? "Statpad rejected the API key: it is unknown or revoked. Check that the MCP client's configuration sends a current key from the Keys page at https://app.statpad.dev as Authorization: Bearer <key>. Retrying won't help."
             : 'Statpad rejected the API key: it is missing, unknown or revoked. Check that STATPAD_API_KEY in the MCP server configuration holds a current key from the Keys page at https://app.statpad.dev. Retrying won\'t help.',
         ...base,

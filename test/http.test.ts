@@ -97,3 +97,70 @@ describe('remote entry over Streamable HTTP', () => {
     });
   }
 });
+
+describe('remote entry with a token exchange', () => {
+  const METADATA = 'https://mcp.test/.well-known/oauth-protected-resource/mcp';
+
+  function serveOAuth(override?: StubOptions['override']) {
+    const stub = createStub({ override });
+    const tokens: string[] = [];
+    let rejections = 0;
+    const handler = createStatpadHttpHandler({
+      fetch: stub.fetch,
+      now: () => new Date('2026-11-12T17:00:00Z'),
+      resourceMetadata: METADATA,
+      exchange: async (token) => {
+        tokens.push(token);
+        if (token !== 'oauth-token') return new Response(null, { status: 401 });
+        return { apiKey: TEST_KEY, rejected: async () => void rejections++ };
+      },
+    });
+    return { stub, tokens, handler, rejections: () => rejections };
+  }
+
+  it('calls Statpad with the exchanged key, never the access token', async () => {
+    const { stub, tokens, handler } = serveOAuth();
+    const client = await connect(handler, 'oauth-token', 'modern');
+    const result = await client.callTool({ name: 'list_leagues', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    expect(tokens.every((t) => t === 'oauth-token')).toBe(true);
+    expect(stub.requests.map((r) => r.headers.get('Authorization'))).toEqual([`Bearer ${TEST_KEY}`]);
+    expect(stub.requests[0]!.headers.get('User-Agent')).toMatch(/\(http-oauth\)/);
+    await client.close();
+  });
+
+  it('reports a key Statpad rejects so the server can forget it', async () => {
+    const { handler, rejections } = serveOAuth(() => problem(401, 'unauthorized', 'The API key is missing, unknown or revoked.'));
+    const client = await connect(handler, 'oauth-token', 'modern');
+    const result = await client.callTool({ name: 'list_leagues', arguments: {} });
+    const text = (result.content as { text: string }[])[0]!.text;
+    expect(result.isError).toBe(true);
+    expect(text).toContain('try once more');
+    expect(text).not.toContain(TEST_KEY);
+    expect(rejections()).toBe(1);
+    await client.close();
+  });
+
+  it('still takes a Statpad API key directly', async () => {
+    const { stub, tokens, handler } = serveOAuth();
+    const client = await connect(handler, TEST_KEY, 'modern');
+    await client.callTool({ name: 'list_leagues', arguments: {} });
+    expect(tokens).toHaveLength(0);
+    expect(stub.requests[0]!.headers.get('User-Agent')).toMatch(/\(http\)/);
+    await client.close();
+  });
+
+  it('names the resource metadata in its challenge', async () => {
+    const { handler } = serveOAuth();
+    const response = await handler(initialize({}));
+    expect(response.status).toBe(401);
+    expect(response.headers.get('WWW-Authenticate')).toBe(`Bearer realm="statpad", resource_metadata="${METADATA}"`);
+  });
+
+  it("returns the exchange's refusal as is", async () => {
+    const { stub, handler } = serveOAuth();
+    const response = await handler(initialize({ Authorization: 'Bearer other-token' }));
+    expect(response.status).toBe(401);
+    expect(stub.requests).toHaveLength(0);
+  });
+});

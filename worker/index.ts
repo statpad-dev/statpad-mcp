@@ -1,14 +1,26 @@
-import { createStatpadHttpHandler, type StatpadHttpHandler } from '../src/http.js';
+import { createStatpadHttpHandler, json, type StatpadHttpHandler } from '../src/http.js';
 import type { Logger } from '../src/log.js';
+import { connectorExchange } from './connector.js';
 
 interface Env {
   /** Overrides https://api.statpad.dev, such as for a staging API. */
   STATPAD_BASE_URL?: string;
+  /** This server's URL, the OAuth resource and token audience. */
+  MCP_RESOURCE_URL?: string;
+  /** The authorization server, the Clerk instance's issuer. OAuth is off without it. */
+  CLERK_ISSUER?: string;
+  /** Where sporty-portal serves connector keys. */
+  PORTAL_URL?: string;
+  /** The encrypted connector keys. */
+  CONNECTOR_KEYS?: KVNamespace;
+  /** A Worker secret: 32 random bytes, base64, that encrypt the connector keys. */
+  CONNECTOR_KEY_SECRET?: string;
 }
 
 const DOCS = 'https://statpad.dev/docs/mcp';
+const METADATA_PATH = '/.well-known/oauth-protected-resource';
 
-/** One JSON line per event, which Workers Logs indexes. Nothing logged here carries a key. */
+/** One JSON line per event, which Workers Logs indexes. Nothing logged here carries a key or a token. */
 const logger: Logger = (level, message, fields) => {
   if (level === 'debug') return;
   console.log(JSON.stringify({ level, message, ...fields }));
@@ -16,14 +28,63 @@ const logger: Logger = (level, message, fields) => {
 
 let handler: StatpadHttpHandler | undefined;
 
+function oauth(env: Env): { resource: string; issuer: string } | undefined {
+  if (!env.CLERK_ISSUER || !env.MCP_RESOURCE_URL || !env.PORTAL_URL || !env.CONNECTOR_KEYS || !env.CONNECTOR_KEY_SECRET) return undefined;
+  return { resource: env.MCP_RESOURCE_URL, issuer: env.CLERK_ISSUER };
+}
+
+function build(env: Env, origin: string): StatpadHttpHandler {
+  const auth = oauth(env);
+  if (!auth) return createStatpadHttpHandler({ baseUrl: env.STATPAD_BASE_URL || undefined, logger });
+  const resourceMetadata = `${origin}${METADATA_PATH}${new URL(auth.resource).pathname}`;
+  return createStatpadHttpHandler({
+    baseUrl: env.STATPAD_BASE_URL || undefined,
+    logger,
+    resourceMetadata,
+    exchange: connectorExchange({
+      issuer: auth.issuer,
+      resource: auth.resource,
+      portalUrl: env.PORTAL_URL!,
+      keys: env.CONNECTOR_KEYS!,
+      secret: env.CONNECTOR_KEY_SECRET!,
+      logger,
+      challenge: `Bearer realm="statpad", resource_metadata="${resourceMetadata}"`,
+    }),
+  });
+}
+
+const PUBLIC = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600' };
+
 export default {
   async fetch(request, env): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/mcp') {
-      handler ??= createStatpadHttpHandler({ baseUrl: env.STATPAD_BASE_URL || undefined, logger });
+    const url = new URL(request.url);
+    const auth = oauth(env);
+    if (url.pathname === '/mcp') {
+      handler ??= build(env, url.origin);
       return handler(request);
     }
-    if (pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) return Response.redirect(DOCS, 302);
+    if (auth && (url.pathname === METADATA_PATH || url.pathname === `${METADATA_PATH}/mcp`)) {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...PUBLIC, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Allow-Headers': '*' } });
+      return json(
+        200,
+        {
+          resource: auth.resource,
+          authorization_servers: [auth.issuer],
+          bearer_methods_supported: ['header'],
+          scopes_supported: ['profile', 'email', 'offline_access'],
+          resource_name: 'Statpad',
+          resource_documentation: DOCS,
+        },
+        PUBLIC,
+      );
+    }
+    if (auth && url.pathname === '/.well-known/oauth-authorization-server') {
+      // For clients that look for the authorization server's metadata on this origin instead of
+      // following the protected resource metadata.
+      const upstream = await fetch(`${auth.issuer}/.well-known/oauth-authorization-server`, { cf: { cacheTtl: 3600 } });
+      return new Response(upstream.body, { status: upstream.status, headers: { 'Content-Type': 'application/json', ...PUBLIC } });
+    }
+    if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) return Response.redirect(DOCS, 302);
     return new Response(`Not found. The Statpad MCP endpoint is https://mcp.statpad.dev/mcp, and its docs are at ${DOCS}.\n`, {
       status: 404,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
