@@ -40,7 +40,7 @@ Limits. Each tool call sends at most 3 requests to Statpad. Every key on the acc
 
 /**
  * Builds an MCP server with the Statpad tools. It knows nothing about its transport, so the
- * stdio entry and a future HTTP entry, such as a Cloudflare Worker, share it as their factory.
+ * stdio entry and the HTTP entry in http.ts share it as their factory.
  */
 export function createStatpadMcpServer(options: StatpadMcpOptions): McpServer {
   const server = new McpServer({ name: 'statpad', title: 'Statpad', version: VERSION }, { instructions: INSTRUCTIONS });
@@ -83,7 +83,7 @@ function registerTool(server: McpServer, tool: Tool<any, any>, options: StatpadM
         log('info', 'tool call', { tool: tool.name, requests: ctx.requests, ms: Date.now() - started, tokens: estimateTokens(text) });
         return { content: [{ type: 'text' as const, text }], structuredContent: JSON.parse(text) as Record<string, unknown> };
       } catch (error) {
-        const body = describeError(error, ctx, typeof args.league === 'string' ? args.league : undefined);
+        const body = describeError(error, ctx, typeof args.league === 'string' ? args.league : undefined, options.transport);
         const text = redact(JSON.stringify(dropNulls(body)));
         log('warn', 'tool error', { tool: tool.name, requests: ctx.requests, ms: Date.now() - started, error: body.error, request_id: body.request_id });
         return { content: [{ type: 'text' as const, text }], isError: true };
