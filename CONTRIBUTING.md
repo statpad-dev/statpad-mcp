@@ -11,13 +11,20 @@ npm ci
 npm test
 ```
 
-`npm run check` runs what CI runs: the type check, the tests, the build, and a check that the packed tarball holds only `dist/`, `README.md`, `LICENSE` and `package.json`. Run it before you push. Every script is a Node script, so it works the same in Windows cmd, PowerShell and a Linux shell.
+`npm run check` runs what CI runs: the type check, the tests, the build, a check that the packed tarball holds only `dist/`, `README.md`, `LICENSE` and `package.json`, and a type check and dry-run bundle of the Worker. Run it before you push. Every script is a Node script, so it works the same in Windows cmd, PowerShell and a Linux shell.
 
 To try the built server in a client, build it and point the client at `dist/stdio.js`:
 
 ```sh
 npm run build
 claude mcp add statpad-dev -e STATPAD_API_KEY=sporty_... -- node /path/to/statpad-mcp/dist/stdio.js
+```
+
+To try the remote entry, run the Worker locally and connect over HTTP:
+
+```sh
+npx wrangler dev
+claude mcp add --transport http statpad-local http://localhost:8790/mcp --header "Authorization: Bearer sporty_..."
 ```
 
 The MCP Inspector works the same way:
@@ -33,7 +40,9 @@ npx @modelcontextprotocol/inspector -e STATPAD_API_KEY=sporty_... node dist/stdi
 - `src/tools/` has one module per tool. Each declares its input and output schemas with zod and a `run` function that takes the arguments and a `CallContext`. Tools never touch a transport.
 - `src/context.ts` creates one Statpad client per tool call, with one shared 10-second abort signal, the request counter that stops a fourth request, and the allowance read from the `RateLimit` headers.
 - `src/server.ts` registers the tools on an `McpServer` and turns results and errors into tool results. `src/errors.ts` writes the error messages the model reads.
-- `src/stdio.ts` is the `npx` entry point. It checks `STATPAD_API_KEY` and serves `createStatpadMcpServer` over stdio. A remote entry, such as a Cloudflare Worker, would pass the same factory to `createMcpHandler` and add nothing else.
+- `src/stdio.ts` is the `npx` entry point. It checks `STATPAD_API_KEY` and serves `createStatpadMcpServer` over stdio.
+- `src/http.ts` is the remote entry. It takes the caller's key from `Authorization: Bearer`, refuses a request without one or with a key in the query string, and serves `createStatpadMcpServer` statelessly through `createMcpHandler`, one server per request.
+- `worker/index.ts` is the Cloudflare Worker behind `https://mcp.statpad.dev`. It serves `src/http.ts` at `/mcp`, redirects `/` to the docs and answers 404 to everything else. `wrangler.jsonc` configures it. It isn't part of the npm package.
 
 Keep a tool within 3 requests and its default result within about 2,000 tokens. The tests check both for every tool. The file `test/__snapshots__/tools-list.json` is the schema contract, so change a tool's description or schema only on purpose. After you review a change, `npx vitest run -u` rewrites the file.
 
@@ -54,6 +63,17 @@ The tests connect a real MCP client to the server in memory, and a stubbed `fetc
 1. Connect the built server to Claude Code or Claude Desktop with a real key, as shown above.
 2. Ask each question in a new conversation, on a day with live games for the live questions.
 3. Compare the tool calls and the answer with the entry. Note any miss next to the question.
+
+## The hosted server
+
+The Worker deploys by hand from a machine signed in to Wrangler on the Statpad Cloudflare account. Deploy from an up-to-date `main` after the change merges:
+
+```sh
+git switch main && git pull && npm ci && npm run check
+npm run deploy
+```
+
+It doesn't wait for an npm release, so a merged change reaches the hosted server when it's deployed. The Worker keeps its own log lines in Workers Logs and has invocation logs off, so request metadata, such as headers, isn't stored.
 
 ## Releases
 

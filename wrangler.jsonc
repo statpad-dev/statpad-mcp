@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "statpad-mcp",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "mcp.statpad.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "dev": { "port": 8790 },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    // Invocation logs record request metadata. Only the Worker's own log lines, which never hold a key, are kept.
+    "logs": { "invocation_logs": false }
+  }
+}

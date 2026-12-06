@@ -5,7 +5,7 @@
 
 An MCP server that lets AI agents read [Statpad](https://statpad.dev), a live sports data API. Connect it to Claude, Cursor or any MCP client, and the agent can look up schedules, live scores and game situations, play-by-play, drives, at-bats and box scores for the leagues on your plan.
 
-It runs on your computer over stdio, needs Node.js 20 or later, and only reads data.
+It only reads data. Run it on your computer over stdio with Node.js 20 or later, or connect to the hosted server at `https://mcp.statpad.dev/mcp`, which serves the same tools with nothing to install.
 
 ## Get a key
 
@@ -63,6 +63,56 @@ Any client that launches stdio servers works. The command is `npx -y @statpad/mc
 
 The server checks the key's format when it starts. If `STATPAD_API_KEY` is missing or isn't shaped like a Statpad key, the server prints why and exits, and your client shows it as failed to start.
 
+## Use the hosted server
+
+The hosted server at `https://mcp.statpad.dev/mcp` speaks MCP over Streamable HTTP and serves the same tools as the package. Send your key in the `Authorization` header as `Bearer sporty_...`. A request without a key gets no data, and every tool call counts against your plan like any other request.
+
+### Claude Code
+
+Set `STATPAD_API_KEY` in your shell first, so the key doesn't land in your shell history. Claude Code stores the header in its own configuration.
+
+```sh
+claude mcp add --transport http statpad https://mcp.statpad.dev/mcp --header "Authorization: Bearer $STATPAD_API_KEY"
+```
+
+### Cursor
+
+Add the server to `~/.cursor/mcp.json`. Cursor reads `${env:STATPAD_API_KEY}` from your environment, so the key stays out of the file:
+
+```json
+{
+  "mcpServers": {
+    "statpad": {
+      "url": "https://mcp.statpad.dev/mcp",
+      "headers": { "Authorization": "Bearer ${env:STATPAD_API_KEY}" }
+    }
+  }
+}
+```
+
+### VS Code
+
+Add the server to `.vscode/mcp.json` in a workspace, or run **MCP: Open User Configuration** for every workspace. VS Code asks for the key the first time the server starts and stores it securely:
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "statpad-api-key", "description": "Statpad API key", "password": true }
+  ],
+  "servers": {
+    "statpad": {
+      "type": "http",
+      "url": "https://mcp.statpad.dev/mcp",
+      "headers": { "Authorization": "Bearer ${input:statpad-api-key}" }
+    }
+  }
+}
+```
+
+### Other clients
+
+Any client that supports Streamable HTTP and custom headers works with the URL and the `Authorization` header above. Never put the key in the URL: the server refuses a request that carries a key in its query string, because URLs end up in logs.
+
 ## Tools
 
 | Tool | What it returns |
@@ -110,6 +160,8 @@ Every request the server sends counts against your plan like any other request, 
 
 The server runs on your computer. Your key stays in your MCP client's configuration and in the server's environment. The server sends the key only to `api.statpad.dev`, in the `Authorization` header, and never puts it in a tool result or a log line. It logs one line per tool call to stderr, with the tool name, request count, duration and size, and never the arguments or the data. At the `debug` level it also logs each request's path, which holds the league and any game or team id the tool asked for, but never its query string.
 
+The hosted server runs on Cloudflare Workers and keeps nothing between requests. It sends your key only to `api.statpad.dev`, in the `Authorization` header, and stores no key. It logs one line per tool call with the tool name, request count, duration, size and any error code, and never the key, the arguments or the data.
+
 The agent's questions and the data it reads go to whichever AI model your client uses, under that client's terms.
 
 ## Docs search
@@ -124,7 +176,7 @@ claude mcp add --transport http statpad-docs https://statpad.dev/docs/_mcp/serve
 
 | Result | What to do |
 | --- | --- |
-| `unauthorized` | Statpad doesn't accept the key. Copy a current key from the Keys page into `STATPAD_API_KEY` and restart the client. |
+| `unauthorized` | Statpad doesn't accept the key. Copy a current key from the Keys page into `STATPAD_API_KEY`, or into the `Authorization` header for the hosted server, and restart the client. |
 | `forbidden` | The key can't read that league. Either your plan doesn't include it, or the alias is wrong. `list_leagues` shows what the key can read. |
 | `rate_limited` | The account is sending requests too fast, perhaps from another app. Wait a few seconds. |
 | `quota_exhausted` | The account used this month's allowance. The result says when it renews, or you can upgrade the plan. |

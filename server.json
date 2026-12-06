@@ -28,5 +28,28 @@
         }
       ]
     }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.statpad.dev/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer followed by a Statpad API key from the Keys page at https://app.statpad.dev. Use a dedicated key.",
+          "value": "Bearer {statpad_api_key}",
+          "isRequired": true,
+          "isSecret": true,
+          "variables": {
+            "statpad_api_key": {
+              "description": "A Statpad API key from the Keys page at https://app.statpad.dev.",
+              "isRequired": true,
+              "isSecret": true,
+              "format": "string"
+            }
+          }
+        }
+      ]
+    }
   ]
 }

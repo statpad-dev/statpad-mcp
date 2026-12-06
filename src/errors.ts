@@ -17,8 +17,8 @@ export interface ToolErrorBody {
 const ACCOUNT_INACTIVE = 'The account has no active access.';
 
 /** Turns anything a tool threw into a message written for the model that called it. */
-export function describeError(error: unknown, ctx: CallContext | undefined, league?: string): ToolErrorBody {
-  if (error instanceof StatpadError) return describeStatpadError(error, league);
+export function describeError(error: unknown, ctx: CallContext | undefined, league?: string, transport?: string): ToolErrorBody {
+  if (error instanceof StatpadError) return describeStatpadError(error, league, transport);
   if (error instanceof ToolInputError) return { error: 'invalid_argument', message: error.message, ...error.details };
   if (error instanceof BudgetExceededError) {
     return {
@@ -42,7 +42,7 @@ export function describeError(error: unknown, ctx: CallContext | undefined, leag
   };
 }
 
-function describeStatpadError(error: StatpadError, league: string | undefined): ToolErrorBody {
+function describeStatpadError(error: StatpadError, league: string | undefined, transport: string | undefined): ToolErrorBody {
   const base = { detail: error.detail, request_id: error.requestId };
   if (error.status >= 200 && error.status < 300) {
     return {
@@ -56,7 +56,9 @@ function describeStatpadError(error: StatpadError, league: string | undefined): 
       return {
         error: 'unauthorized',
         message:
-          'Statpad rejected the API key: it is missing, unknown or revoked. Check that STATPAD_API_KEY in the MCP server configuration holds a current key from the Keys page at https://app.statpad.dev. Retrying won\'t help.',
+          transport === 'http'
+            ? "Statpad rejected the API key: it is unknown or revoked. Check that the MCP client's configuration sends a current key from the Keys page at https://app.statpad.dev as Authorization: Bearer <key>. Retrying won't help."
+            : 'Statpad rejected the API key: it is missing, unknown or revoked. Check that STATPAD_API_KEY in the MCP server configuration holds a current key from the Keys page at https://app.statpad.dev. Retrying won\'t help.',
         ...base,
       };
     case 'forbidden':
