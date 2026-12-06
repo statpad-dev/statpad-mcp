@@ -92,18 +92,16 @@ Add the server to `~/.cursor/mcp.json`. Cursor reads `${env:STATPAD_API_KEY}` fr
 
 ### VS Code
 
-Add the server to `.vscode/mcp.json` in a workspace, or run **MCP: Open User Configuration** for every workspace. VS Code asks for the key the first time the server starts and stores it securely:
+Add the server to `~/.copilot/mcp-config.json` for every workspace, or to `.mcp.json` at a workspace root to share it, or run **MCP: Add Server** and choose **Copilot Global**. VS Code reads `${STATPAD_API_KEY}` from the environment of the machine that runs Copilot, so the key stays out of the file:
 
 ```json
 {
-  "inputs": [
-    { "type": "promptString", "id": "statpad-api-key", "description": "Statpad API key", "password": true }
-  ],
-  "servers": {
+  "mcpServers": {
     "statpad": {
       "type": "http",
       "url": "https://mcp.statpad.dev/mcp",
-      "headers": { "Authorization": "Bearer ${input:statpad-api-key}" }
+      "headers": { "Authorization": "Bearer ${STATPAD_API_KEY}" },
+      "tools": ["*"]
     }
   }
 }
