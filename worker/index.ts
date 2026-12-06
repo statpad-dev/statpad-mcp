@@ -1,20 +1,24 @@
+import { DurableObject } from 'cloudflare:workers';
+
 import { createStatpadHttpHandler, json, type StatpadHttpHandler } from '../src/http.js';
 import type { Logger } from '../src/log.js';
-import { connectorExchange } from './connector.js';
+import { connectorExchange, KeyKeeper, type KeyOutcome } from './connector.js';
 
 interface Env {
   /** Overrides https://api.statpad.dev, such as for a staging API. */
   STATPAD_BASE_URL?: string;
   /** This server's URL, the OAuth resource and token audience. */
   MCP_RESOURCE_URL?: string;
-  /** The authorization server, the Clerk instance's issuer. OAuth is off without it. */
+  /** The authorization server, the Clerk instance's issuer. */
   CLERK_ISSUER?: string;
   /** Where sporty-portal serves connector keys. */
   PORTAL_URL?: string;
-  /** The encrypted connector keys. */
-  CONNECTOR_KEYS?: KVNamespace;
+  /** A Worker secret: the token this server authenticates to sporty-portal with, its MCP_SERVICE_TOKEN. */
+  PORTAL_SERVICE_TOKEN?: string;
   /** A Worker secret: 32 random bytes, base64, that encrypt the connector keys. */
   CONNECTOR_KEY_SECRET?: string;
+  /** One Durable Object per Clerk user, which keeps that user's connector key. */
+  CONNECTOR_KEYS?: DurableObjectNamespace<ConnectorKeys>;
 }
 
 const DOCS = 'https://statpad.dev/docs/mcp';
@@ -28,29 +32,53 @@ const logger: Logger = (level, message, fields) => {
 
 let handler: StatpadHttpHandler | undefined;
 
-function oauth(env: Env): { resource: string; issuer: string } | undefined {
-  if (!env.CLERK_ISSUER || !env.MCP_RESOURCE_URL || !env.PORTAL_URL || !env.CONNECTOR_KEYS || !env.CONNECTOR_KEY_SECRET) return undefined;
-  return { resource: env.MCP_RESOURCE_URL, issuer: env.CLERK_ISSUER };
+interface OAuth {
+  resource: string;
+  issuer: string;
+  metadata: string;
+  keys: DurableObjectNamespace<ConnectorKeys>;
 }
 
-function build(env: Env, origin: string): StatpadHttpHandler {
+/** Sign-in is on only when every setting and secret it needs is present. */
+function oauth(env: Env): OAuth | undefined {
+  const { CLERK_ISSUER, MCP_RESOURCE_URL, PORTAL_URL, PORTAL_SERVICE_TOKEN, CONNECTOR_KEY_SECRET, CONNECTOR_KEYS } = env;
+  if (!CLERK_ISSUER || !MCP_RESOURCE_URL || !PORTAL_URL || !PORTAL_SERVICE_TOKEN || !CONNECTOR_KEY_SECRET || !CONNECTOR_KEYS) return undefined;
+  const resource = new URL(MCP_RESOURCE_URL);
+  return { resource: MCP_RESOURCE_URL, issuer: CLERK_ISSUER, metadata: `${resource.origin}${METADATA_PATH}${resource.pathname}`, keys: CONNECTOR_KEYS };
+}
+
+function build(env: Env): StatpadHttpHandler {
   const auth = oauth(env);
   if (!auth) return createStatpadHttpHandler({ baseUrl: env.STATPAD_BASE_URL || undefined, logger });
-  const resourceMetadata = `${origin}${METADATA_PATH}${new URL(auth.resource).pathname}`;
   return createStatpadHttpHandler({
     baseUrl: env.STATPAD_BASE_URL || undefined,
     logger,
-    resourceMetadata,
+    resourceMetadata: auth.metadata,
     exchange: connectorExchange({
       issuer: auth.issuer,
       resource: auth.resource,
-      portalUrl: env.PORTAL_URL!,
-      keys: env.CONNECTOR_KEYS!,
-      secret: env.CONNECTOR_KEY_SECRET!,
-      logger,
-      challenge: `Bearer realm="statpad", resource_metadata="${resourceMetadata}"`,
+      challenge: `Bearer realm="statpad", error="invalid_token", resource_metadata="${auth.metadata}"`,
+      keeper: (user) => auth.keys.get(auth.keys.idFromName(user)),
     }),
   });
+}
+
+/** Keeps one Clerk user's connector key; see KeyKeeper. */
+export class ConnectorKeys extends DurableObject<Env> {
+  readonly #keeper = new KeyKeeper(this.ctx.storage, {
+    portalUrl: this.env.PORTAL_URL ?? '',
+    serviceToken: this.env.PORTAL_SERVICE_TOKEN ?? '',
+    secret: this.env.CONNECTOR_KEY_SECRET ?? '',
+    logger,
+  });
+
+  key(user: string): Promise<KeyOutcome> {
+    return this.#keeper.key(user);
+  }
+
+  reject(user: string, apiKey: string): Promise<void> {
+    return this.#keeper.reject(user, apiKey);
+  }
 }
 
 const PUBLIC = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600' };
@@ -60,7 +88,7 @@ export default {
     const url = new URL(request.url);
     const auth = oauth(env);
     if (url.pathname === '/mcp') {
-      handler ??= build(env, url.origin);
+      handler ??= build(env);
       return handler(request);
     }
     if (auth && (url.pathname === METADATA_PATH || url.pathname === `${METADATA_PATH}/mcp`)) {

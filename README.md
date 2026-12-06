@@ -164,7 +164,7 @@ Every request the server sends counts against your plan like any other request, 
 
 The server runs on your computer. Your key stays in your MCP client's configuration and in the server's environment. The server sends the key only to `api.statpad.dev`, in the `Authorization` header, and never puts it in a tool result or a log line. It logs one line per tool call to stderr, with the tool name, request count, duration and size, and never the arguments or the data. At the `debug` level it also logs each request's path, which holds the league and any game or team id the tool asked for, but never its query string.
 
-The hosted server runs on Cloudflare Workers. It sends your key only to `api.statpad.dev`, in the `Authorization` header, and stores no key you send. When you sign in instead, it verifies the app's access token, which never reaches `api.statpad.dev`, and keeps your MCP connector key encrypted in Cloudflare Workers KV. It logs one line per tool call with the tool name, request count, duration, size and any error code, and never the key, the arguments or the data.
+The hosted server runs on Cloudflare Workers. It sends your key only to `api.statpad.dev`, in the `Authorization` header, and stores no key you send. When you sign in instead, it verifies the app's access token, which never reaches `api.statpad.dev`, and keeps your MCP connector key encrypted in a Cloudflare Durable Object. It asks Statpad for that key with its own credential and your user id, never with the app's token. It logs one line per tool call with the tool name, request count, duration, size and any error code, and never the key, the arguments or the data.
 
 The agent's questions and the data it reads go to whichever AI model your client uses, under that client's terms.
 

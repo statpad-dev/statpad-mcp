@@ -7,13 +7,14 @@
   "workers_dev": false,
   "preview_urls": false,
   "dev": { "port": 8790 },
-  // OAuth sign-in (docs in CONTRIBUTING.md). It stays off until the CONNECTOR_KEY_SECRET secret is set.
+  // OAuth sign-in (CONTRIBUTING.md). It stays off until the CONNECTOR_KEY_SECRET and PORTAL_SERVICE_TOKEN secrets are set.
   "vars": {
     "MCP_RESOURCE_URL": "https://mcp.statpad.dev/mcp",
     "CLERK_ISSUER": "https://clerk.statpad.dev",
     "PORTAL_URL": "https://api.statpad.dev"
   },
-  "kv_namespaces": [{ "binding": "CONNECTOR_KEYS", "id": "95d491891c004bf5bbf02c8201676eb6" }],
+  "durable_objects": { "bindings": [{ "name": "CONNECTOR_KEYS", "class_name": "ConnectorKeys" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConnectorKeys"] }],
   "observability": {
     "enabled": true,
     "redact_query_string": true,
