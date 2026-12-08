@@ -59,7 +59,7 @@ The tests connect a real MCP client to the server in memory, and a stubbed `fetc
 
 ## Evals
 
-[evals/questions.md](evals/questions.md) holds 37 questions a person might ask an agent, each with the tool calls it should make and what a correct answer must contain or must decline. For some, such as standings and injuries, the right answer is "not available". The tests can't judge an answer, so run the evals by hand before a release that changes a tool, its description or the server instructions:
+[evals/questions.md](evals/questions.md) holds 38 questions a person might ask an agent, each with the tool calls it should make and what a correct answer must contain or must decline. For some, such as standings and injuries, the right answer is "not available". The tests can't judge an answer, so run the evals by hand before a release that changes a tool, its description or the server instructions:
 
 1. Connect the built server to Claude Code or Claude Desktop with a real key, as shown above.
 2. Ask each question in a new conversation, on a day with live games for the live questions.

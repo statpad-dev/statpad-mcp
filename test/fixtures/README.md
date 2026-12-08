@@ -32,6 +32,7 @@ Statpad publishes no samples of `listGames` or `listTeams`, so the stub builds t
 - The stub's NCAAF schedule is the game in the `getGame` example, Boise State at Colorado State, in progress in the fourth quarter. It is the only fixture with period scores.
 - The stub's Premier League schedule is the Aston Villa at Manchester United sample game.
 - The stub's NBA schedule is the Bucks at Knicks game.
-- The stub filters the schedule by `date` and `tz`, by `from` and `to`, and by `team_id` the way the API does, so the clock tests exercise real date math.
+- The stub filters the schedule by `date` and `tz`, by `from` and `to`, and by `team_id` the way the API does, so the clock tests exercise real date math. It filters by `week_id` too, and takes `week=current` as the week of the league's latest game. Like the API, it answers 400 to a week in a league other than nfl and ncaaf.
+- The stub's `live_states` are the live states of the game reads it serves.
 
 Tests that need other data, such as a 2,500-play game or teams with accented names, build it inline from these files.

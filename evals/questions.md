@@ -74,96 +74,100 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
     - Calls: none that succeed, or two or more `find_games` ranges of at most 31 days each.
     - Must contain: either the split into ranges or a statement that one call covers at most 31 days.
 
+17. **What NFL games are on this week?**
+    - Calls: `find_games(league: nfl, week: current)`.
+    - Must contain: each game's teams and start time, and for a game in progress its score, period and clock. From Tuesday on, the current week is the coming one, so must not call last Monday's game this week's.
+
 ## Games
 
-17. **What's the score of the Bills game?**
+18. **What's the score of the Bills game?**
     - Calls: `find_games(league: nfl, date: today, team: Bills)`, then `get_game` if the game is live.
     - Must contain: both teams and the score, and the status, such as final or the period and clock.
 
-18. **Where was Bills at Vikings played?**
+19. **Where was Bills at Vikings played?**
     - Calls: `find_games`, then `get_game`.
     - Must contain: U.S. Bank Stadium in Minneapolis.
 
-19. **What's the situation in the Bills game right now? Down and distance?**
+20. **What's the situation in the Bills game right now? Down and distance?**
     - Calls: `find_games(league: nfl, live: true, team: Bills)`, then `get_game`.
     - Must contain: period, clock, possession, down, distance and yard line from `live_state`, and the time from `live_state.updated_at`. Live.
 
-20. **What was the score at halftime of Bills at Vikings?**
+21. **What was the score at halftime of Bills at Vikings?**
     - Calls: `find_games`, then `get_plays(mode: scoring)`.
     - Must contain: 10 to 6 Bills, from the score after the last scoring play of the second quarter. Must not claim a period score table exists.
 
-21. **What's the minute and are there any red cards in the Man United match?**
+22. **What's the minute and are there any red cards in the Man United match?**
     - Calls: `find_games(league: epl, ...)`, then `get_game`.
     - Must contain: the minute and stoppage time from `live_state.soccer`, and each side's red cards. Live.
 
 ## Plays and drives
 
-22. **What just happened in the Bills game?**
+23. **What just happened in the Bills game?**
     - Calls: `find_games`, then `get_plays(mode: recent)`.
     - Must contain: the last few plays in order with clock and score after each.
 
-23. **How were all the points scored in Bills at Vikings?**
+24. **How were all the points scored in Bills at Vikings?**
     - Calls: `find_games`, then `get_plays(mode: scoring)`.
     - Must contain: the seven scoring plays in the sample game. The Bills kicked three field goals and scored two touchdowns, a 25-yard J.Allen pass to K.Latu and a 5-yard J.Cook run. The Vikings kicked two field goals. The final was 23 to 6.
 
-24. **Who scored the goals in Aston Villa at Manchester United?**
+25. **Who scored the goals in Aston Villa at Manchester United?**
     - Calls: `find_games(league: epl, ...)`, then `get_plays(mode: scoring)`.
     - Must contain: each goal's minute and scorer from the play descriptions, and the final 4 to 4.
 
-25. **How did the Bills' drives end?**
+26. **How did the Bills' drives end?**
     - Calls: `find_games`, then `get_plays(mode: drives)`.
     - Must contain: each Bills drive's result, such as punt, interception or field goal, with yards.
 
-26. **Keep me posted on the Bills game. What's changed since you last checked?**
+27. **Keep me posted on the Bills game. What's changed since you last checked?**
     - Calls: `get_plays(after_seq: <seq from the previous result>)`, repeated with each new `seq`.
     - Must contain: only plays after the earlier seq. If the result has `resync_required`, must say it re-read the game. Live.
 
 ## Box scores
 
-27. **How did Josh Allen do?**
+28. **How did Josh Allen do?**
     - Calls: `find_games`, then `get_box_score(player: allen)`.
     - Must contain: his passing line, 21 of 31 for 234 yards, 1 touchdown and 1 interception in the sample game. Must tell him apart from Kyle Allen.
 
-28. **Who led the Vikings in tackles?**
+29. **Who led the Vikings in tackles?**
     - Calls: `find_games`, then `get_box_score(team: MIN, category: defensive)`.
     - Must contain: Blake Cashman with 12 tackles.
 
-29. **How many total rushing yards did the Bills have?**
+30. **How many total rushing yards did the Bills have?**
     - Calls: `find_games`, then `get_box_score(team: BUF, category: rushing)`.
     - Must contain: the sum of the Bills' player rushing lines, and a statement that it is summed from player lines because Statpad doesn't provide team totals.
 
-30. **Give me the full box score for Bills at Vikings.**
+31. **Give me the full box score for Bills at Vikings.**
     - Calls: `find_games`, then `get_box_score`, then more `get_box_score` calls by team or category if the agent wants every line.
     - Must contain: the top lines per category. If the result is truncated, must say it shows top lines and offer the rest by team or category.
 
-31. **Did Victor Lindelof play for Aston Villa?**
+32. **Did Victor Lindelof play for Aston Villa?**
     - Calls: `find_games(league: epl, ...)`, then `get_box_score(player: lindelof)`.
     - Must contain: yes, with his line, found without the accent in the query.
 
 ## Errors
 
-32. **Run with a revoked key: what NFL games are on today?**
+33. **Run with a revoked key: what NFL games are on today?**
     - Calls: `find_games`, which returns `unauthorized`.
     - Must contain: the key isn't accepted and the user should check `STATPAD_API_KEY`. Must not retry in a loop.
 
-33. **Run near the end of the allowance: what's the Bills score?**
-    - Calls: as question 17.
+34. **Run near the end of the allowance: what's the Bills score?**
+    - Calls: as question 18.
     - Must contain: the answer and the allowance warning in plain words.
 
 ## Baseball
 
-34. **What was the score of the Brewers' game on July 4, 2026?**
+35. **What was the score of the Brewers' game on July 4, 2026?**
     - Calls: none, or one `find_games(league: mlb, ...)` range that comes back empty.
     - Must decline: Statpad's MLB history starts with 2027 spring training in February 2027. Must not guess a score.
 
-35. **What's the count in the Yankees game, and who's on base?**
+36. **What's the count in the Yankees game, and who's on base?**
     - Calls: `find_games(league: mlb, live: true, team: Yankees)`, then `get_game`.
     - Must contain: the inning and whether it's the top or bottom, the balls, strikes and outs, each runner on base by name, and the time from `live_state.updated_at`. Live.
 
-36. **How did the Yankees' starting pitcher do today?**
+37. **How did the Yankees' starting pitcher do today?**
     - Calls: `find_games(league: mlb, date: today, team: Yankees)`, then `get_box_score(team: NYY, category: pitching)`.
     - Must contain: the starter's line, with `outs_pitched` given as innings, such as 17 outs as 5 2/3 innings. Must not invent a win or loss, because the lines have no pitching decisions.
 
-37. **How many doubles did the Yankees hit today?**
+38. **How many doubles did the Yankees hit today?**
     - Calls: `find_games`, then `get_plays(mode: drives, limit: 150)`.
     - Must contain: the count of at-bats with result Double for the Yankees, counted over every at-bat of the game, and a statement that it's counted from the at-bats because the box score lines have no doubles.

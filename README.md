@@ -123,7 +123,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | --- | --- |
 | `list_leagues` | The leagues your key can read, with each league's alias, name, sport and level. |
 | `find_teams` | Teams in one league and their ids, matched by name, city or abbreviation, ignoring case and accents. |
-| `find_games` | One league's games for a day, a time range of up to 31 days, or the games live right now, with ids, status, start time, teams and scores. It can narrow to one team. |
+| `find_games` | One league's games for a day, a time range of up to 31 days, an NFL or college football week, or the games live right now, with ids, status, start time, teams and scores, and the period and clock of a game in progress. It can narrow to one team. |
 | `get_game` | One game's status, score and live situation, such as period, clock, possession, down and distance, or the count, outs and runners on base, with the time Statpad last updated it. |
 | `get_box_score` | Player stat lines grouped by category, filtered by team, player or category. |
 | `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |

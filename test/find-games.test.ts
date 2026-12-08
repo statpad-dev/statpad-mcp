@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { GameDetail } from '@statpad/sdk';
+
+import { forgetLeagues } from '../src/tools/common.js';
 import { connect, type Harness, type HarnessOptions } from './helpers/harness.js';
-import { BILLS, fixture, JAX_AT_BAL, NCAAF_GAME, NFL_GAME } from './helpers/stub.js';
+import { BILLS, fixture, json, JAX_AT_BAL, NCAAF_GAME, NFL_GAME } from './helpers/stub.js';
 
 let h: Harness | undefined;
 async function open(options: HarnessOptions = {}): Promise<Harness> {
@@ -11,7 +14,10 @@ async function open(options: HarnessOptions = {}): Promise<Harness> {
 afterEach(async () => {
   await h?.close();
   h = undefined;
+  forgetLeagues();
 });
+
+const path = (request: Request) => new URL(request.url).pathname;
 
 const query = (request: Request) => Object.fromEntries(new URL(request.url).searchParams);
 
@@ -87,14 +93,99 @@ describe('find_games live', () => {
     // 05:30 UTC on November 8 is 00:30 in New York, so the 18:00 kickoff was yesterday.
     const result = await (await open({ now: new Date('2026-11-08T05:30:00Z') })).call('find_games', { league: 'ncaaf', live: true });
     expect(result.json).toMatchObject({ live: true, dates: ['2026-11-07', '2026-11-08'], tz: 'America/New_York', count: 1 });
-    expect(result.json.games[0]).toMatchObject({ id: NCAAF_GAME, status: 'inprogress', away: 'Boise State Broncos', home: 'Colorado State Rams' });
-    expect(result.requests.map((r) => query(r).date)).toEqual(['2026-11-07', '2026-11-08']);
+    expect(result.json.games[0]).toMatchObject({
+      id: NCAAF_GAME,
+      status: 'inprogress',
+      away: 'Boise State Broncos',
+      home: 'Colorado State Rams',
+      period: '4th quarter',
+      clock: '12:58',
+    });
+    expect(result.requests.map((r) => query(r).date)).toEqual(['2026-11-07', '2026-11-08', undefined]);
+    expect(path(result.requests[2]!)).toBe('/v1/leagues');
   });
 
   it('leaves out games that are not in progress, at halftime or delayed', async () => {
     const result = await (await open({ now: new Date('2026-11-10T05:00:00Z') })).call('find_games', { league: 'nfl', live: true });
     expect(result.json).toMatchObject({ count: 0, games: [] });
     expect(result.json.note).toContain('in progress');
+  });
+});
+
+describe('find_games live states', () => {
+  const now = new Date('2026-11-10T03:00:00Z');
+
+  it("adds the period and clock of a game in progress, reading the league's rules once", async () => {
+    const harness = await open({ now, live: true });
+    const first = await harness.call('find_games', { league: 'nfl', date: 'today' });
+    expect(first.json.games[0]).toMatchObject({ id: NFL_GAME, status: 'inprogress', period: '4th quarter', clock: '7:02' });
+    expect(first.requests.map(path)).toEqual(['/v1/nfl/games', '/v1/leagues']);
+    const second = await harness.call('find_games', { league: 'nfl', date: 'today' });
+    expect(second.json.games[0]).toMatchObject({ period: '4th quarter', clock: '7:02' });
+    expect(second.requests.map(path)).toEqual(['/v1/nfl/games']);
+  });
+
+  it('leaves the period and clock off a game that is not in progress, without reading the leagues', async () => {
+    const result = await (await open({ now })).call('find_games', { league: 'nfl', date: 'today' });
+    expect(result.json.games[0].status).toBe('complete');
+    expect(result.json.games[0]).not.toHaveProperty('period');
+    expect(result.json.games[0]).not.toHaveProperty('clock');
+    expect(result.requests).toHaveLength(1);
+  });
+
+  it('labels the period by number when live mode with a team name leaves no request for the leagues', async () => {
+    const result = await (await open({ now, live: true })).call('find_games', { league: 'nfl', live: true, team: 'vikings' });
+    expect(result.requests).toHaveLength(3);
+    expect(result.json.games[0]).toMatchObject({ id: NFL_GAME, period: 'Period 4', clock: '7:02' });
+  });
+
+  it("uses the leagues list_leagues already read", async () => {
+    const harness = await open({ now, live: true });
+    await harness.call('list_leagues');
+    const result = await harness.call('find_games', { league: 'nfl', live: true, team: 'vikings' });
+    expect(result.requests).toHaveLength(3);
+    expect(result.json.games[0]).toMatchObject({ period: '4th quarter', clock: '7:02' });
+  });
+
+  it("names the teams from the game when the page's teams are missing", async () => {
+    const detail = fixture<GameDetail>('nfl-bills-at-vikings/game.json');
+    const game = { ...detail.game, away_team_market: 'Buffalo', away_team_name: 'Bills', home_team_market: 'Minnesota', home_team_name: 'Vikings' };
+    const override = (url: URL) => (url.pathname === '/v1/nfl/games' ? json({ data: [game], teams: [], live_states: [], next_cursor: null }) : undefined);
+    const result = await (await open({ now, override })).call('find_games', { league: 'nfl', date: 'today' });
+    expect(result.json.games[0]).toMatchObject({ away: 'Buffalo Bills', home: 'Minnesota Vikings' });
+  });
+});
+
+describe('find_games by week', () => {
+  const now = new Date('2026-11-10T03:00:00Z');
+
+  it("lists the current week's games", async () => {
+    const result = await (await open({ now })).call('find_games', { league: 'nfl', week: 'current' });
+    expect(result.json).toMatchObject({ league: 'nfl', week: 'current', count: 1 });
+    expect(result.json.games.map((game: { id: string }) => game.id)).toEqual([NFL_GAME]);
+    expect(query(result.requests[0]!)).toEqual({ week: 'current', tz: 'America/New_York', limit: '500' });
+  });
+
+  it('passes a week id through and echoes it', async () => {
+    const weekId = fixture<{ data: { week_id: string }[] }>('openapi/listGames.json').data[0]!.week_id;
+    const result = await (await open({ now })).call('find_games', { league: 'nfl', week: weekId });
+    expect(result.json).toMatchObject({ week_id: weekId, count: 1 });
+    expect(result.json).not.toHaveProperty('week');
+    expect(result.json.games.map((game: { id: string }) => game.id)).toEqual([JAX_AT_BAL]);
+    expect(query(result.requests[0]!)).toMatchObject({ week_id: weekId });
+  });
+
+  it("passes on Statpad's answer for a league without weeks", async () => {
+    const result = await (await open({ now })).call('find_games', { league: 'epl', week: 'current' });
+    expect(result.isError).toBe(true);
+    expect(result.json.error).toBe('bad_request');
+    expect(result.json.message).toContain("doesn't play in weeks");
+  });
+
+  it('rejects a week that is neither current nor an id, before any request', async () => {
+    const result = await (await open({ now })).call('find_games', { league: 'nfl', week: '12' });
+    expect(result.isError).toBe(true);
+    expect(result.requests).toHaveLength(0);
   });
 });
 
@@ -126,6 +217,8 @@ describe('find_games argument rules', () => {
     ['nothing', {}],
     ['date and live', { date: 'today', live: true }],
     ['date and a range', { date: 'today', from: '2026-11-01T00:00:00Z', to: '2026-11-02T00:00:00Z' }],
+    ['week and date', { week: 'current', date: 'today' }],
+    ['week and live', { week: 'current', live: true }],
   ])('rejects %s', async (_name, args) => {
     const result = await (await open()).call('find_games', { league: 'nfl', ...args });
     expect(result.isError).toBe(true);
