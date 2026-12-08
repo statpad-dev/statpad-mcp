@@ -6,6 +6,7 @@ import { dropNulls, estimateTokens, fitCount } from '../src/output.js';
 import { displayName, rankTeams } from '../src/teams.js';
 import { fold } from '../src/text.js';
 import { addDays, formatClock, localParts, resolveDate } from '../src/time.js';
+import { type PeriodRules, periodLabel } from '../src/tools/common.js';
 import { TEST_KEY } from './helpers/stub.js';
 
 const b64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
@@ -125,5 +126,50 @@ describe('the request budget', () => {
     for (let i = 0; i < REQUEST_BUDGET; i++) await ctx.request(async () => i);
     await expect(ctx.request(async () => 'one too many')).rejects.toBeInstanceOf(BudgetExceededError);
     expect(ctx.requests).toBe(REQUEST_BUDGET + 1);
+  });
+});
+
+describe('periodLabel', () => {
+  const rules: Record<string, PeriodRules> = {
+    epl: { sport: 'soccer', period_kind: 'half', regulation_periods: 2 },
+    mlb: { sport: 'baseball', period_kind: 'inning', regulation_periods: 9 },
+    nba: { sport: 'basketball', period_kind: 'quarter', regulation_periods: 4 },
+    ncaab: { sport: 'basketball', period_kind: 'half', regulation_periods: 2 },
+    nfl: { sport: 'football', period_kind: 'quarter', regulation_periods: 4 },
+    nhl: { sport: 'hockey', period_kind: 'period', regulation_periods: 3 },
+  };
+  const labels = (league: string, gameType: 'regular' | 'playoff', periods: number) =>
+    Array.from({ length: periods }, (_, i) => periodLabel(rules[league], { game_type: gameType }, { period: i + 1, period_half: null }));
+
+  it.each([
+    ['epl', 'regular', ['1st half', '2nd half', 'Extra time', 'Extra time', 'Penalties']],
+    ['nba', 'regular', ['1st quarter', '2nd quarter', '3rd quarter', '4th quarter', 'OT', '2OT']],
+    ['ncaab', 'regular', ['1st half', '2nd half', 'OT', '2OT']],
+    ['nfl', 'regular', ['1st quarter', '2nd quarter', '3rd quarter', '4th quarter', 'OT']],
+    ['nhl', 'regular', ['1st period', '2nd period', '3rd period', 'OT', 'Shootout']],
+    ['nhl', 'playoff', ['1st period', '2nd period', '3rd period', 'OT', '2OT', '3OT']],
+  ] as const)('labels each %s %s period', (league, gameType, expected) => {
+    expect(labels(league, gameType, expected.length)).toEqual(expected);
+  });
+
+  it('labels the half-inning in baseball', () => {
+    const label = (period: number, half: 'top' | 'bottom') => periodLabel(rules.mlb, { game_type: 'regular' }, { period, period_half: half });
+    expect([label(1, 'top'), label(2, 'bottom'), label(3, 'top'), label(9, 'bottom'), label(11, 'top'), label(12, 'bottom')]).toEqual([
+      'Top 1st',
+      'Bottom 2nd',
+      'Top 3rd',
+      'Bottom 9th',
+      'Top 11th',
+      'Bottom 12th',
+    ]);
+  });
+
+  it('has no label for a null period', () => {
+    expect(periodLabel(rules.nfl, { game_type: 'regular' }, { period: null, period_half: null })).toBeUndefined();
+  });
+
+  it("falls back to the number, or the half-inning, without the league's rules", () => {
+    expect(periodLabel(undefined, { game_type: 'regular' }, { period: 5, period_half: null })).toBe('Period 5');
+    expect(periodLabel(undefined, { game_type: 'regular' }, { period: 7, period_half: 'bottom' })).toBe('Bottom 7th');
   });
 });

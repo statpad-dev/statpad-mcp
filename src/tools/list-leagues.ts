@@ -1,6 +1,6 @@
 import * as z from 'zod/v4';
 
-import { defineTool, outputSchema } from './common.js';
+import { defineTool, outputSchema, rememberLeagues } from './common.js';
 
 export const listLeagues = defineTool({
   name: 'list_leagues',
@@ -13,6 +13,7 @@ export const listLeagues = defineTool({
   }),
   async run(_args, ctx) {
     const { data } = await ctx.request((signal) => ctx.statpad.leagues.listLeagues({ signal }));
+    rememberLeagues(data.data);
     return { leagues: data.data.map(({ alias, name, sport, level }) => ({ alias, name, sport, level })) };
   },
 });

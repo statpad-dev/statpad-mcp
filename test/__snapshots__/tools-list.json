@@ -165,7 +165,7 @@
   {
     "name": "find_games",
     "title": "Find games",
-    "description": "List one league's games, with ids, status, start time, teams and scores. Pass exactly one of: date, a schedule day in tz as YYYY-MM-DD, today, yesterday or tomorrow; from and to, ISO 8601 datetimes at most 31 days apart; or live: true, which reads yesterday and today in tz and keeps the games in progress, at halftime or delayed, so a game that runs past midnight still shows. team narrows the list to one team. Statpad lists every game the league has published with both teams known, through the end of its season.",
+    "description": "List one league's games, with ids, status, start time, teams and scores, and the period and clock of a game in progress. Pass exactly one of: date, a schedule day in tz as YYYY-MM-DD, today, yesterday or tomorrow; from and to, ISO 8601 datetimes at most 31 days apart; week, current or a week id, for a league that plays in weeks, nfl or ncaaf, where current turns to the coming week on the Tuesday after Monday night; or live: true, which reads yesterday and today in tz and keeps the games in progress, at halftime or delayed, so a game that runs past midnight still shows. team narrows the list to one team. Statpad lists every game the league has published with both teams known, through the end of its season.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -193,6 +193,11 @@
         "live": {
           "description": "true for the games in progress, at halftime or delayed right now.",
           "type": "boolean"
+        },
+        "week": {
+          "description": "current for the league's current week, or a week id. Only leagues that play in weeks, nfl and ncaaf, have them.",
+          "type": "string",
+          "pattern": "^(current|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
         },
         "team": {
           "description": "Only games this team plays: a team id from find_teams, or a name such as \"Bills\", which costs one extra request.",
@@ -239,6 +244,13 @@
         },
         "live": {
           "type": "boolean"
+        },
+        "week": {
+          "type": "string",
+          "const": "current"
+        },
+        "week_id": {
+          "type": "string"
         },
         "team": {
           "type": "object",
@@ -300,6 +312,14 @@
                 "type": "boolean"
               },
               "title": {
+                "type": "string"
+              },
+              "period": {
+                "description": "While live: the period as a scoreboard shows it, such as 2nd quarter, Top 9th, OT or Shootout.",
+                "type": "string"
+              },
+              "clock": {
+                "description": "While live: time left in the period, M:SS.",
                 "type": "string"
               }
             },

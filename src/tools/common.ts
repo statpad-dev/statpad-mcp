@@ -1,7 +1,7 @@
-import type { BaseballSituation, GameDetail, LiveState, Play, Team } from '@statpad/sdk';
+import type { BaseballSituation, Game, GameDetail, League, LiveState, Play, Team } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
-import type { CallContext } from '../context.js';
+import { type CallContext, REQUEST_BUDGET } from '../context.js';
 import { dropNulls } from '../output.js';
 import { TeamIndex, type TeamRef, teamRef } from '../teams.js';
 import { formatClock } from '../time.js';
@@ -111,6 +111,65 @@ export function hasRunners(state: LiveState | null | undefined): boolean {
 export async function listTeams(ctx: CallContext, league: string): Promise<{ teams: Team[]; complete: boolean }> {
   const { data } = await ctx.request((signal) => ctx.statpad.teams.listTeams({ path: { league }, query: { limit: 500 }, signal }));
   return { teams: data.data, complete: data.next_cursor === null };
+}
+
+/** What periodLabel needs from a league. */
+export type PeriodRules = Pick<League, 'sport' | 'period_kind' | 'regulation_periods'>;
+
+/** League period rules by alias. They don't depend on the key, so every call shares them. */
+const periodRulesByLeague = new Map<string, PeriodRules>();
+
+export function rememberLeagues(leagues: readonly League[]): void {
+  for (const { alias, sport, period_kind, regulation_periods } of leagues) {
+    periodRulesByLeague.set(alias, { sport, period_kind, regulation_periods });
+  }
+}
+
+export function forgetLeagues(): void {
+  periodRulesByLeague.clear();
+}
+
+/**
+ * A league's period rules, from memory or one listLeagues request. Undefined when the call has
+ * no request left, the request fails or the key can't see the league.
+ */
+export async function periodRules(ctx: CallContext, league: string): Promise<PeriodRules | undefined> {
+  const known = periodRulesByLeague.get(league);
+  if (known || ctx.requests >= REQUEST_BUDGET) return known;
+  try {
+    const { data } = await ctx.request((signal) => ctx.statpad.leagues.listLeagues({ signal }));
+    rememberLeagues(data.data);
+  } catch (error) {
+    if (ctx.signal.aborted) throw error;
+    return undefined;
+  }
+  return periodRulesByLeague.get(league);
+}
+
+const ORDINAL_SUFFIXES: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
+const ordinal = (n: number) => `${n}${ORDINAL_SUFFIXES[ordinalRules.select(n)] ?? 'th'}`;
+
+/**
+ * A period as a scoreboard shows it, such as 2nd quarter, Top 9th, OT or Shootout, by the rules
+ * in Statpad's scoreboard guide. Without the league's rules, Period N, or the half-inning when
+ * period_half says it is baseball.
+ */
+export function periodLabel(
+  rules: PeriodRules | undefined,
+  game: Pick<Game, 'game_type'>,
+  state: Pick<LiveState, 'period' | 'period_half'>,
+): string | undefined {
+  const period = state.period;
+  if (period === null) return undefined;
+  const baseball = rules ? rules.sport === 'baseball' : state.period_half !== null;
+  if (baseball) return `${state.period_half === 'top' ? 'Top' : 'Bottom'} ${ordinal(period)}`;
+  if (!rules) return `Period ${period}`;
+  if (period <= rules.regulation_periods) return `${ordinal(period)} ${rules.period_kind}`;
+  if (rules.sport === 'soccer') return period === 5 ? 'Penalties' : 'Extra time';
+  if (rules.sport === 'hockey' && period === 5 && game.game_type !== 'playoff') return 'Shootout';
+  const overtime = period - rules.regulation_periods;
+  return overtime === 1 ? 'OT' : `${overtime}OT`;
 }
 
 export function liveStateView(state: LiveState, teams: TeamIndex, players?: Map<string, string>): z.output<typeof liveStateSchema> {

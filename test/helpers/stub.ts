@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 
-import type { Change, Game, GameDetail, Play, Team } from '@statpad/sdk';
+import type { Change, Game, GameDetail, LiveState, Play, Team } from '@statpad/sdk';
 
 import { localParts } from '../../src/time.js';
 
@@ -33,6 +33,7 @@ const SAMPLES: Record<string, Sample> = {
 };
 
 const LIVE_LEAGUES = new Set(['nfl', 'ncaaf', 'epl', 'nba', 'nhl', 'mlb']);
+const WEEK_LEAGUES = new Set(['nfl', 'ncaaf']);
 
 /** The game reads the stub serves: the samples and the getGame example from api/openapi.yaml. */
 function gameDetails(live: boolean): Map<string, GameDetail> {
@@ -121,7 +122,10 @@ export function createStub(options: StubOptions = {}): Stub {
 
     if (resource === 'teams' && parts.length === 3) return json({ data: data.teams, next_cursor: null });
     if (resource !== 'games') return problem(404, 'not_found', 'No such endpoint.');
-    if (parts.length === 3) return listGames(url, data.games, data.teams);
+    if (parts.length === 3) {
+      const states = [...details.values()].flatMap((detail) => (detail.live_state ? [detail.live_state] : []));
+      return listGames(url, league, data.games, data.teams, states);
+    }
 
     const gameId = parts[3]!;
     const detail = details.get(gameId);
@@ -148,22 +152,40 @@ export function createStub(options: StubOptions = {}): Stub {
   return { fetch: fetchStub as typeof fetch, requests };
 }
 
-function listGames(url: URL, games: Game[], teams: Team[]): Response {
+/**
+ * The games list. The current week is the week of the league's latest game, and a game's live
+ * state comes from its game read.
+ */
+function listGames(url: URL, league: string, games: Game[], teams: Team[], states: LiveState[]): Response {
   const query = url.searchParams;
   const date = query.get('date');
   const tz = query.get('tz') ?? 'America/New_York';
   const from = query.get('from');
   const to = query.get('to');
   const teamId = query.get('team_id');
+  const week = query.get('week');
+  let weekId = query.get('week_id');
   if (date && (from || to)) return problem(400, 'bad_request', 'Pass date or from and to, not both.');
+  if (week || weekId) {
+    if (!WEEK_LEAGUES.has(league)) return problem(400, 'bad_request', `${league} doesn't play in weeks, so week and week_id don't apply.`);
+    if (date || from || to || (week && weekId)) return problem(400, 'bad_request', 'Pass week or week_id without date, from and to.');
+    if (week) weekId = [...games].sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at))[0]?.week_id ?? null;
+  }
   const matched = games.filter((game) => {
     if (teamId && game.home_team_id !== teamId && game.away_team_id !== teamId) return false;
+    if (week || weekId) return weekId !== null && game.week_id === weekId;
     if (date) return localParts(new Date(game.scheduled_at), tz).date === date;
     if (from && to) return game.scheduled_at >= new Date(from).toISOString() && game.scheduled_at < new Date(to).toISOString();
     return true;
   });
   const ids = new Set(matched.flatMap((game) => [game.home_team_id, game.away_team_id]));
-  return json({ data: matched, teams: teams.filter((team) => ids.has(team.id)), next_cursor: null });
+  const gameIds = new Set(matched.map((game) => game.id));
+  return json({
+    data: matched,
+    teams: teams.filter((team) => ids.has(team.id)),
+    live_states: states.filter((state) => gameIds.has(state.game_id)),
+    next_cursor: null,
+  });
 }
 
 function listPlays(url: URL, sample: Sample | undefined, override: Play[] | undefined): Response {
