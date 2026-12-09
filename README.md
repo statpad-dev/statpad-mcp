@@ -158,7 +158,7 @@ The server keeps each tool call small, so an agent can't run up your usage by ac
 - A result aims for about 2,000 tokens and never goes past about 6,000. When it trims a list, it says so and tells the agent how to ask for the rest, such as filtering a box score by team.
 - When less than 5% of your monthly allowance is left, every result carries a warning that the agent passes on to you.
 
-Every request the server sends counts against your plan like any other request, including one that answers 304. The [rate limits guide](https://statpad.dev/docs/get-started/rate-limits) explains the rate and the allowance.
+Every request the server sends uses your plan's request rate, and every one except a 304 counts against its monthly allowance. The [rate limits guide](https://statpad.dev/docs/get-started/rate-limits) explains the rate and the allowance.
 
 ## Privacy
 
