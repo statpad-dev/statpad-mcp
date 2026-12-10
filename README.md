@@ -69,9 +69,9 @@ The hosted server at `https://mcp.statpad.dev/mcp` speaks MCP over Streamable HT
 
 ### Claude and ChatGPT
 
-In Claude, open **Settings → Connectors → Add custom connector**, name it Statpad and enter `https://mcp.statpad.dev/mcp`. In ChatGPT, turn on developer mode under **Settings → Apps → Advanced settings**, then create an app with the same URL and OAuth authentication. Sign in to Statpad with the account that holds your plan when the app asks.
+In Claude, open **Settings → Connectors → Add custom connector**, name it Statpad and enter `https://mcp.statpad.dev/mcp`. In ChatGPT, open **Plugins**, select the plus button, then **Add custom MCP server** with the same URL and OAuth authentication, on the plans OpenAI lists in [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt). Sign in to Statpad when the app asks. Claude can also answer sports questions from its own built-in scores, so say "use Statpad" in your prompt.
 
-The first tool call creates a Statpad account for a new sign-in. The hosted server then keeps a key for your account, the MCP connector key, which the app never sees. It shares your plan's limits and doesn't count toward your plan's keys, and the Keys page shows when it was last used. To disconnect, remove the connector in the app.
+If you don't have a Statpad account yet, signing in creates one on the Free plan. The hosted server then keeps a key for your account, the MCP connector key, which the app never sees. It shares your plan's limits and doesn't count toward your plan's keys, and the Keys page shows when it was last used. To disconnect, remove the connector in the app.
 
 ### Claude Code
 
