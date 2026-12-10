@@ -36,9 +36,9 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer followed by a Statpad API key from the Keys page at https://app.statpad.dev. Use a dedicated key.",
+          "description": "Optional. Bearer followed by a Statpad API key from the Keys page at https://app.statpad.dev. Without it, clients that support OAuth sign in to Statpad instead.",
           "value": "Bearer {statpad_api_key}",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": true,
           "variables": {
             "statpad_api_key": {
