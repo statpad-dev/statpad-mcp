@@ -128,7 +128,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `get_box_score` | Player stat lines grouped by category, filtered by team, player or category. |
 | `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |
 
-Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
+Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL (in its offseason until February 2027). `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
 
 Ask questions in your own words, such as "What's the score of the Bills game?", "Who led the Vikings in receiving on Sunday?" or "What happened on the last drive?". The agent picks the tools.
 
