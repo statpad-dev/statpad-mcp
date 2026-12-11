@@ -1051,6 +1051,10 @@
               },
               "points": {
                 "type": "number"
+              },
+              "scoring_team": {
+                "description": "The team the points went to, set only when it isn't team, as on a pick-six or a safety.",
+                "type": "string"
               }
             },
             "additionalProperties": false

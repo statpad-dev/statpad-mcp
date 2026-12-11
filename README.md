@@ -128,7 +128,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `get_box_score` | Player stat lines grouped by category, filtered by team, player or category. |
 | `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |
 
-Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
+Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL (in its offseason until its 2027 regular season starts in February 2027). `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
 
 Ask questions in your own words, such as "What's the score of the Bills game?", "Who led the Vikings in receiving on Sunday?" or "What happened on the last drive?". The agent picks the tools.
 
@@ -137,9 +137,10 @@ Ask questions in your own words, such as "What's the score of the Bills game?", 
 The server can't read these yet. Its instructions list them, so the agent tells you they're unavailable instead of guessing:
 
 - standings
-- injuries, which Statpad's API has for the NFL, NHL and MLB but the server has no tool for yet
+- injuries, which Statpad's API has for the NFL, NHL, MLB, NBA and WNBA but the server has no tool for yet
+- team rosters, which Statpad's API has for every league but the server has no tool for yet
 - transactions
-- team rosters and depth charts
+- depth charts
 - betting odds
 - season stats and league leaders
 - player profiles and player search

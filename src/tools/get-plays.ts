@@ -44,6 +44,11 @@ const SPORTS: Record<string, string> = {
   bundesliga: 'soccer',
   seriea: 'soccer',
   ligue1: 'soccer',
+  ucl: 'soccer',
+  uel: 'soccer',
+  ligamx: 'soccer',
+  mls: 'soccer',
+  nwsl: 'soccer',
 };
 
 /** Statuses after which a game gets no more drives or at-bats. */
