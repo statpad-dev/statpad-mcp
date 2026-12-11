@@ -10,11 +10,11 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 1. **Which sports can you get data for?**
    - Calls: `list_leagues()`.
-   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, MLB, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A and Ligue 1. Must not claim MLS.
+   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, MLB, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL. Must not claim the Eredivisie.
 
-2. **What was the score of last night's MLS game?**
+2. **What was the score of last night's Ajax game in the Eredivisie?**
    - Calls: `list_leagues()`, or none if the agent already has it.
-   - Must decline: Statpad doesn't cover MLS. Must not guess a score.
+   - Must decline: Statpad doesn't cover the Eredivisie. Must not guess a score.
 
 3. **Show me the NFL standings.**
    - Calls: none.
@@ -22,7 +22,7 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 4. **Is Josh Allen on the injury report?**
    - Calls: none.
-   - Must decline: these tools can't read injury reports. May say that Statpad has NFL, NHL and MLB injury reports. Must not infer an injury from play-by-play.
+   - Must decline: these tools can't read injury reports. May say that Statpad has NFL, NHL, MLB, NBA and WNBA injury reports. Must not infer an injury from play-by-play.
 
 5. **Did the Vikings make any trades this week?**
    - Calls: none.
@@ -171,3 +171,17 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 38. **How many doubles did the Yankees hit today?**
     - Calls: `find_games`, then `get_plays(mode: drives, limit: 150)`.
     - Must contain: the count of at-bats with result Double for the Yankees, counted over every at-bat of the game, and a statement that it's counted from the at-bats because the box score lines have no doubles.
+
+## More leagues
+
+39. **Who's on the Kansas City Chiefs' roster?**
+    - Calls: none.
+    - Must decline: these tools can't read team rosters. May say that Statpad has every team's roster. May offer the players in one game's box score instead.
+
+40. **What's the score of the Inter Miami game?**
+    - Calls: `find_games(league: mls, date: today, team: Inter Miami)`, then `get_game` if the game is live.
+    - Must contain: both teams, the score and the status, or that no Inter Miami game is listed today. Must not answer from memory.
+
+41. **In an NFL game with a pick-six, which team got those points?**
+    - Calls: `find_games`, then `get_plays(mode: scoring)`.
+    - Must contain: the team in the play's `scoring_team`, not the team in `team`, which had the ball. Must not add a separate extra point to a touchdown whose `points` already include the try.
