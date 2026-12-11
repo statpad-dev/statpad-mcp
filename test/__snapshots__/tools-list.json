@@ -1050,6 +1050,7 @@
                 "type": "number"
               },
               "points": {
+                "description": "Points the play scored. A football touchdown's include the try when the feed files it in the same play: 7 after a made kick, 8 after a two-point conversion, 6 when the try failed.",
                 "type": "number"
               },
               "scoring_team": {

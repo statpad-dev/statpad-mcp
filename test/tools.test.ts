@@ -330,7 +330,13 @@ describe('get_plays', () => {
     const plays = fixture<{ data: Play[] }>('nfl-bills-at-vikings/plays.json').data;
     const at = plays.findIndex((play) => play.is_scoring);
     const pickSix = plays[at]!;
-    plays[at] = { ...pickSix, points: 7, football: { ...pickSix.football!, scoring_team_id: '01a1cca4-3e02-7ee2-8538-b59f1670159f' } } as Play;
+    plays[at] = {
+      ...pickSix,
+      type: 'pass',
+      points: 7,
+      description: 'J.Allen pass short left intended for K.Shakir INTERCEPTED by B.Murphy at BUF 28. B.Murphy for 28 yards, TOUCHDOWN. W.Reichard extra point is GOOD.',
+      football: { ...pickSix.football!, is_turnover: true, scoring_team_id: '01a1cca4-3e02-7ee2-8538-b59f1670159f' },
+    } as Play;
     const result = await (await open({ plays })).call('get_plays', { league: 'nfl', game_id: NFL_GAME, mode: 'scoring' });
     expect(result.json.plays[0]).toMatchObject({ team: 'Buffalo Bills', scoring_team: 'Minnesota Vikings', points: 7 });
     expect(result.json.plays.slice(1).every((play: { scoring_team?: string }) => play.scoring_team === undefined)).toBe(true);

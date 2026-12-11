@@ -76,7 +76,10 @@ export const playSchema = z.object({
   description: z.string().optional(),
   away_score: z.number().optional(),
   home_score: z.number().optional(),
-  points: z.number().optional(),
+  points: z
+    .number()
+    .optional()
+    .describe("Points the play scored. A football touchdown's include the try when the feed files it in the same play: 7 after a made kick, 8 after a two-point conversion, 6 when the try failed."),
   scoring_team: z.string().optional().describe("The team the points went to, set only when it isn't team, as on a pick-six or a safety."),
 });
 

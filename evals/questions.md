@@ -182,6 +182,6 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
     - Calls: `find_games(league: mls, date: today, team: Inter Miami)`, then `get_game` if the game is live.
     - Must contain: both teams, the score and the status, or that no Inter Miami game is listed today. Must not answer from memory.
 
-41. **Who scored when the Vikings' defense returned an interception for a touchdown?**
+41. **In an NFL game with a pick-six, which team got those points?**
     - Calls: `find_games`, then `get_plays(mode: scoring)`.
-    - Must contain: the points credited to the team in `scoring_team`, not the team in `team`, which had the ball.
+    - Must contain: the team in the play's `scoring_team`, not the team in `team`, which had the ball. Must not add a separate extra point to a touchdown whose `points` already include the try.
