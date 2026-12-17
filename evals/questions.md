@@ -10,9 +10,9 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 1. **Which sports can you get data for?**
    - Calls: `list_leagues()`.
-   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, MLB, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL. Must not claim the Eredivisie.
+   - Must contain: each league `list_leagues` returns, today NFL, NBA, WNBA, MLB, NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL. Must not claim the Eredivisie or the Women's Super League.
 
-2. **What was the score of last night's Ajax game in the Eredivisie?**
+2. **What was the score of last night's Eredivisie game?**
    - Calls: `list_leagues()`, or none if the agent already has it.
    - Must decline: Statpad doesn't cover the Eredivisie. Must not guess a score.
 
