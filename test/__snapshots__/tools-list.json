@@ -369,7 +369,7 @@
   {
     "name": "get_game",
     "title": "Get a game",
-    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. Also returns the teams, the venue, started_at and ended_at once play starts and ends, and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
+    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. Also returns the teams, the venue, started_at and ended_at once play starts and ends, weather for a game at an outdoor US venue in the NFL, college football, MLB, MLS or the NWSL (the National Weather Service forecast for the hour of the scheduled start, set about 24 hours before and kept as it stood once the game starts, so it isn't observed weather), and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -486,6 +486,51 @@
           },
           "required": [
             "name"
+          ],
+          "additionalProperties": false
+        },
+        "weather": {
+          "type": "object",
+          "properties": {
+            "conditions": {
+              "type": "string"
+            },
+            "temperature_f": {
+              "type": "number"
+            },
+            "temperature_c": {
+              "type": "number"
+            },
+            "wind_speed_mph": {
+              "type": "number"
+            },
+            "wind_direction": {
+              "type": "string"
+            },
+            "precipitation_chance": {
+              "description": "Percent.",
+              "type": "number"
+            },
+            "relative_humidity": {
+              "description": "Percent.",
+              "type": "number"
+            },
+            "forecast_for": {
+              "type": "string",
+              "description": "The start of the forecast hour."
+            },
+            "issued_at": {
+              "type": "string",
+              "description": "When the National Weather Service issued the forecast."
+            }
+          },
+          "required": [
+            "conditions",
+            "temperature_f",
+            "temperature_c",
+            "wind_speed_mph",
+            "forecast_for",
+            "issued_at"
           ],
           "additionalProperties": false
         },

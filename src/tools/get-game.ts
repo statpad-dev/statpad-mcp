@@ -20,7 +20,7 @@ export const getGameTool = defineTool({
   name: 'get_game',
   title: 'Get a game',
   description:
-    "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. Also returns the teams, the venue, started_at and ended_at once play starts and ends, and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
+    "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. Also returns the teams, the venue, started_at and ended_at once play starts and ends, weather for a game at an outdoor US venue in the NFL, college football, MLB, MLS or the NWSL (the National Weather Service forecast for the hour of the scheduled start, set about 24 hours before and kept as it stood once the game starts, so it isn't observed weather), and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
   input: z.object({ league: leagueArg, game_id: gameIdArg }),
   output: outputSchema({
     league: z.string(),
@@ -37,6 +37,19 @@ export const getGameTool = defineTool({
     away_score: z.number().optional(),
     home_score: z.number().optional(),
     venue: z.object({ name: z.string(), city: z.string().optional(), state: z.string().optional(), country: z.string().optional() }).optional(),
+    weather: z
+      .object({
+        conditions: z.string(),
+        temperature_f: z.number(),
+        temperature_c: z.number(),
+        wind_speed_mph: z.number(),
+        wind_direction: z.string().optional(),
+        precipitation_chance: z.number().optional().describe('Percent.'),
+        relative_humidity: z.number().optional().describe('Percent.'),
+        forecast_for: z.string().describe('The start of the forecast hour.'),
+        issued_at: z.string().describe('When the National Weather Service issued the forecast.'),
+      })
+      .optional(),
     live_state: liveStateSchema.optional(),
     period_scores: z
       .array(z.object({ team: z.string(), period: z.number(), period_type: z.string(), points: z.number() }))
@@ -65,6 +78,7 @@ export const getGameTool = defineTool({
       venue: venue
         ? dropNulls({ name: venue.name, city: venue.city ?? undefined, state: venue.state ?? undefined, country: venue.country ?? undefined })
         : undefined,
+      weather: weatherView(game),
       live_state: detail.live_state ? liveStateView(detail.live_state, index, players) : undefined,
       period_scores:
         detail.period_scores.length > 0
@@ -79,3 +93,32 @@ export const getGameTool = defineTool({
     });
   },
 });
+
+interface GameWeather {
+  forecast_for: string;
+  issued_at: string;
+  temperature_f: number;
+  temperature_c: number;
+  wind_speed_mph: number;
+  wind_direction: string | null;
+  precipitation_chance: number | null;
+  relative_humidity: number | null;
+  conditions: string;
+}
+
+/** The game's weather forecast, which `@statpad/sdk` 0.1.3's types don't have yet. */
+function weatherView(game: object) {
+  const weather = (game as { weather?: GameWeather | null }).weather;
+  if (!weather) return undefined;
+  return dropNulls({
+    conditions: weather.conditions,
+    temperature_f: weather.temperature_f,
+    temperature_c: weather.temperature_c,
+    wind_speed_mph: weather.wind_speed_mph,
+    wind_direction: weather.wind_direction ?? undefined,
+    precipitation_chance: weather.precipitation_chance ?? undefined,
+    relative_humidity: weather.relative_humidity ?? undefined,
+    forecast_for: weather.forecast_for,
+    issued_at: weather.issued_at,
+  });
+}

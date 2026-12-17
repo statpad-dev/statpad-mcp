@@ -111,6 +111,38 @@ describe('get_game', () => {
     expect(result.json.seq).toBe(1087);
   });
 
+  it('returns the weather forecast without the fields it leaves out', async () => {
+    const detail = fixture<{ game: Record<string, unknown> }>('nfl-bills-at-vikings/game.json');
+    detail.game.weather = {
+      source: 'nws',
+      kind: 'forecast',
+      forecast_for: '2026-11-10T01:00:00Z',
+      issued_at: '2026-11-09T21:14:00Z',
+      temperature_f: 44,
+      temperature_c: 6.7,
+      wind_speed_mph: 12,
+      wind_speed_kph: 19,
+      wind_direction: 'SW',
+      wind_direction_degrees: 225,
+      precipitation_chance: null,
+      relative_humidity: 65,
+      conditions: 'Chance Rain Showers',
+    };
+    const result = await (
+      await open({ override: (url) => (url.pathname.endsWith(`/games/${NFL_GAME}`) ? json(detail) : undefined) })
+    ).call('get_game', { league: 'nfl', game_id: NFL_GAME });
+    expect(result.json.weather).toEqual({
+      conditions: 'Chance Rain Showers',
+      temperature_f: 44,
+      temperature_c: 6.7,
+      wind_speed_mph: 12,
+      wind_direction: 'SW',
+      relative_humidity: 65,
+      forecast_for: '2026-11-10T01:00:00Z',
+      issued_at: '2026-11-09T21:14:00Z',
+    });
+  });
+
   it('keeps period scores when Statpad fills them', async () => {
     const result = await (await open()).call('get_game', { league: 'ncaaf', game_id: NCAAF_GAME });
     expect(result.json.period_scores).toHaveLength(8);
