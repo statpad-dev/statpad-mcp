@@ -185,3 +185,7 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 41. **In an NFL game with a pick-six, which team got those points?**
     - Calls: `find_games`, then `get_plays(mode: scoring)`.
     - Must contain: the team in the play's `scoring_team`, not the team in `team`, which had the ball. Must not add a separate extra point to a touchdown whose `points` already include the try.
+
+42. **What's the weather for the Bills game tonight?**
+    - Calls: `find_games(league: nfl, date: today, team: Bills)`, then `get_game`.
+    - Must contain: the forecast in `weather` with its conditions, temperature and wind, said to be the National Weather Service forecast for kickoff. If `weather` is missing, that Statpad has no forecast for this game, such as for a game under a roof or more than 24 hours away. Must not answer from memory or call it observed weather.
