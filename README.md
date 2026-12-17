@@ -124,7 +124,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `list_leagues` | The leagues your key can read, with each league's alias, name, sport and level. |
 | `find_teams` | Teams in one league and their ids, matched by name, city or abbreviation, ignoring case and accents. |
 | `find_games` | One league's games for a day, a time range of up to 31 days, an NFL or college football week, or the games live right now, with ids, status, start time, teams and scores, and the period and clock of a game in progress. It can narrow to one team. |
-| `get_game` | One game's status, score and live situation, such as period, clock, possession, down and distance, or the count, outs and runners on base, with the time Statpad last updated it. |
+| `get_game` | One game's status, score and live situation, such as period, clock, possession, down and distance, or the count, outs and runners on base, with the time Statpad last updated it, and the weather forecast for a game at an outdoor US venue. |
 | `get_box_score` | Player stat lines grouped by category, filtered by team, player or category. |
 | `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |
 
@@ -137,9 +137,10 @@ Ask questions in your own words, such as "What's the score of the Bills game?", 
 The server can't read these yet. Its instructions list them, so the agent tells you they're unavailable instead of guessing:
 
 - standings
-- injuries, which Statpad's API has for the NFL, NHL and MLB but the server has no tool for yet
+- injuries, which Statpad's API has for the NFL, NHL, MLB, NBA and WNBA but the server has no tool for yet
+- team rosters, which Statpad's API has for every league but the server has no tool for yet
 - transactions
-- team rosters and depth charts
+- depth charts
 - betting odds
 - season stats and league leaders
 - player profiles and player search
