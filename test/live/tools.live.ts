@@ -10,6 +10,7 @@ if (!apiKey) throw new Error('test:live needs STATPAD_API_KEY, a key for an acco
 const server = fileURLToPath(new URL('../../dist/stdio.js', import.meta.url));
 const finished = new Set(['complete', 'closed']);
 const days = 14;
+const PACE_MS = 3000;
 
 type Result = { isError: boolean; json: Record<string, unknown>; structured: unknown };
 type Era = { name: string; negotiation?: { mode: { pin: string } } };
@@ -21,8 +22,13 @@ describe.each(eras)('over stdio with $name', ({ negotiation }) => {
   const outputs: string[] = [];
   let client: Client;
 
+  let last = 0;
+
   async function call(name: string, args: Record<string, unknown> = {}): Promise<Result> {
+    const wait = last + PACE_MS - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     const result = await client.callTool({ name, arguments: args });
+    last = Date.now();
     const text = (result.content as Array<{ type: string; text?: string }>)[0]?.text ?? '';
     outputs.push(text);
     return { isError: result.isError === true, json: JSON.parse(text) as Record<string, unknown>, structured: result.structuredContent };
