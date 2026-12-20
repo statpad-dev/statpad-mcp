@@ -41,7 +41,7 @@ describe('customer tool discovery', () => {
     });
   }
 
-  it.each([{ path: '//other.invalid' }, { name: 'list_leagues' }, { path: '/v1/../admin' }, { description: TEST_KEY }])(
+  it.each([{ path: '//other.invalid' }, { name: 'list_leagues' }, { path: '/v1/../admin' }])(
     'uses only public tools for an invalid catalog %#: no follow-up request',
     async (invalid) => {
       const h = await connect({ override: () => Response.json({ tools: [{ ...tool, ...invalid }] }) });
@@ -54,4 +54,43 @@ describe('customer tool discovery', () => {
       }
     },
   );
+
+  it.each([401, 429, 503])('distinguishes HTTP %i from a missing grant', async (status) => {
+    let listing = false;
+    const h = await connect({
+      override: (url) => listing && url.pathname === '/v1/mcp-tools' ? Response.json({ tools: [tool] }) : new Response(null, { status }),
+    });
+    try {
+      expect((await h.client.listTools()).tools).toHaveLength(6);
+      for (listing of [false, true]) {
+        const result = await h.call(tool.name);
+        expect(result.isError).toBe(true);
+        expect(result.text).toMatch(status === 401 ? /credentials/ : status === 429 ? /limit/ : /temporarily/);
+      }
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('ignores unsupported siblings and rejects decoded credentials in listings and results', async () => {
+    const escaped = TEST_KEY.replace(/^s/, '\\u0073');
+    let listing = false;
+    const h = await connect({
+      override(url) {
+        if (url.pathname !== '/v1/mcp-tools') return new Response(`{"data":"${escaped}"}`);
+        if (!listing) return new Response(JSON.stringify({ tools: [tool] }).replace(tool.description, escaped));
+        return Response.json({ tools: [{ ...tool, inputSchema: {} }, tool] });
+      },
+    });
+    try {
+      expect((await h.client.listTools()).tools).toHaveLength(6);
+      listing = true;
+      expect((await h.client.listTools()).tools.at(-1)?.name).toBe(tool.name);
+      const result = await h.call(tool.name);
+      expect(result.isError).toBe(true);
+      expect(result.text).not.toContain(TEST_KEY);
+    } finally {
+      await h.close();
+    }
+  });
 });
