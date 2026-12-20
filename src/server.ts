@@ -1,9 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server';
+import * as z from 'zod/v4';
 
 import { CallContext } from './context.js';
 import { describeError } from './errors.js';
 import { type Logger, silentLogger } from './log.js';
 import { dropNulls, estimateTokens } from './output.js';
+import { callPreview, deadline, discover } from './previews.js';
 import type { Tool } from './tools/common.js';
 import { TOOLS } from './tools/index.js';
 import { VERSION } from './version.js';
@@ -44,12 +46,38 @@ Limits. Each tool call sends at most 3 requests to Statpad. Every key on the acc
  */
 export function createStatpadMcpServer(options: StatpadMcpOptions): McpServer {
   const server = new McpServer({ name: 'statpad', title: 'Statpad', version: VERSION }, { instructions: INSTRUCTIONS });
-  for (const tool of TOOLS) registerTool(server, tool, options);
+  server.server.registerCapabilities({ tools: {} });
+  server.server.setRequestHandler('tools/list', async (_, ctx) => {
+    const previews = await discover(options, deadline(options, ctx.mcpReq.signal));
+    return { tools: [...publicTools, ...previews.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations }))] };
+  });
+  server.server.setRequestHandler('tools/call', async ({ params }, ctx) => {
+    const args = params.arguments ?? {};
+    const tool = TOOLS.find((item) => item.name === params.name);
+    if (!tool) return callPreview(options, params.name, args, deadline(options, ctx.mcpReq.signal));
+    const parsed = tool.input.safeParse(args);
+    if (!parsed.success) return { isError: true, content: [{ type: 'text', text: `Invalid arguments for tool ${tool.name}: ${parsed.error.message}` }] };
+    const result = await runTool(tool, options, parsed.data, ctx.mcpReq.signal);
+    if (result.structuredContent && !tool.output.safeParse(result.structuredContent).success) {
+      return { isError: true, content: [{ type: 'text', text: 'Invalid tool output' }] };
+    }
+    return server.server.projectCallToolResult(result, publicTools.find((item) => item.name === tool.name)?.outputSchema);
+  });
   return server;
 }
 
+const annotations = { title: undefined, readOnlyHint: true, destructiveHint: false, openWorldHint: true };
+const publicTools = TOOLS.map((tool) => ({
+  name: tool.name,
+  title: tool.title,
+  description: tool.description,
+  inputSchema: z.toJSONSchema(tool.input, { io: 'input' }) as { type: 'object' },
+  outputSchema: z.toJSONSchema(tool.output) as { type: 'object' },
+  annotations: { ...annotations, title: tool.title },
+}));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function registerTool(server: McpServer, tool: Tool<any, any>, options: StatpadMcpOptions): void {
+async function runTool(tool: Tool<any, any>, options: StatpadMcpOptions, args: Record<string, unknown>, signal: AbortSignal) {
   const log = options.logger ?? silentLogger;
   const config = {
     apiKey: options.apiKey,
@@ -60,34 +88,22 @@ function registerTool(server: McpServer, tool: Tool<any, any>, options: StatpadM
   };
   const redact = (text: string) => (options.apiKey ? text.split(options.apiKey).join('[redacted]') : text);
 
-  server.registerTool(
-    tool.name,
-    {
-      title: tool.title,
-      description: tool.description,
-      inputSchema: tool.input,
-      outputSchema: tool.output,
-      annotations: { title: tool.title, readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-    },
-    async (args: Record<string, unknown>, extra: { mcpReq: { signal: AbortSignal } }) => {
-      const started = Date.now();
-      const ctx = new CallContext(config, {
-        now: options.now ?? (() => new Date()),
-        signal: extra.mcpReq.signal,
-        timeoutMs: options.timeoutMs,
-      });
-      try {
-        const output = await tool.run(args, ctx);
-        const warning = ctx.lowAllowanceWarning();
-        const text = redact(JSON.stringify(dropNulls(warning ? { ...output, warning } : output)));
-        log('info', 'tool call', { tool: tool.name, requests: ctx.requests, ms: Date.now() - started, tokens: estimateTokens(text) });
-        return { content: [{ type: 'text' as const, text }], structuredContent: JSON.parse(text) as Record<string, unknown> };
-      } catch (error) {
-        const body = describeError(error, ctx, typeof args.league === 'string' ? args.league : undefined, options.transport);
-        const text = redact(JSON.stringify(dropNulls(body)));
-        log('warn', 'tool error', { tool: tool.name, requests: ctx.requests, ms: Date.now() - started, error: body.error, request_id: body.request_id });
-        return { content: [{ type: 'text' as const, text }], isError: true };
-      }
-    },
-  );
+  const started = Date.now();
+  const ctx = new CallContext(config, {
+    now: options.now ?? (() => new Date()),
+    signal,
+    timeoutMs: options.timeoutMs,
+  });
+  try {
+    const output = await tool.run(args, ctx);
+    const warning = ctx.lowAllowanceWarning();
+    const text = redact(JSON.stringify(dropNulls(warning ? { ...output, warning } : output)));
+    log('info', 'tool call', { tool: tool.name, requests: ctx.requests, ms: Date.now() - started, tokens: estimateTokens(text) });
+    return { content: [{ type: 'text' as const, text }], structuredContent: JSON.parse(text) as Record<string, unknown> };
+  } catch (error) {
+    const body = describeError(error, ctx, typeof args.league === 'string' ? args.league : undefined, options.transport);
+    const text = redact(JSON.stringify(dropNulls(body)));
+    log('warn', 'tool error', { tool: tool.name, requests: ctx.requests, ms: Date.now() - started, error: body.error, request_id: body.request_id });
+    return { content: [{ type: 'text' as const, text }], isError: true };
+  }
 }

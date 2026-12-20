@@ -50,9 +50,11 @@ describe('remote entry over Streamable HTTP', () => {
 
       const result = await client.callTool({ name: 'list_leagues', arguments: {} });
       expect(result.isError).toBeFalsy();
-      expect(stub.requests).toHaveLength(1);
-      expect(stub.requests[0]!.headers.get('Authorization')).toBe(`Bearer ${TEST_KEY}`);
-      expect(stub.requests[0]!.headers.get('User-Agent')).toMatch(/^statpad-mcp\/\S+ \(http\)/);
+      expect(stub.requests.map((request) => new URL(request.url).pathname)).toEqual(['/v1/mcp-tools', '/v1/leagues']);
+      for (const request of stub.requests) {
+        expect(request.headers.get('Authorization')).toBe(`Bearer ${TEST_KEY}`);
+        expect(request.headers.get('User-Agent')).toMatch(/^statpad-mcp\/\S+ \(http\)/);
+      }
       expect(logs.join('\n')).not.toContain(TEST_KEY);
       await client.close();
     });
