@@ -96,6 +96,14 @@ describe('get_game', () => {
     expect(result.text).not.toContain('null');
   });
 
+  it('says how to show the game and whether it has started, once the API sends both', async () => {
+    const detail = fixture<{ game: object }>('nfl-bills-at-vikings/game.json');
+    detail.game = { ...detail.game, status: 'postponed', phase: 'off', started: true };
+    const override = (url: URL) => (url.pathname === `/v1/nfl/games/${NFL_GAME}` ? json(detail) : undefined);
+    const result = await (await open({ override })).call('get_game', { league: 'nfl', game_id: NFL_GAME });
+    expect(result.json).toMatchObject({ status: 'postponed', phase: 'off', started: true });
+  });
+
   it('returns the live football situation with possession by name', async () => {
     const result = await (await open({ live: true })).call('get_game', { league: 'nfl', game_id: NFL_GAME });
     expect(result.json.status).toBe('inprogress');

@@ -285,6 +285,14 @@
               "status": {
                 "type": "string"
               },
+              "phase": {
+                "description": "pregame, live, final, or off for a postponed, suspended or cancelled game.",
+                "type": "string"
+              },
+              "started": {
+                "description": "Whether play has begun. For a delayed or called-off game, false means no sign of play.",
+                "type": "boolean"
+              },
               "scheduled_at": {
                 "type": "string",
                 "description": "Start time, UTC."
@@ -369,7 +377,7 @@
   {
     "name": "get_game",
     "title": "Get a game",
-    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. Also returns the teams, the venue, started_at and ended_at once play starts and ends, weather for a game at an outdoor US venue in the NFL, college football, MLB, MLS or the NWSL (the National Weather Service forecast for the hour of the scheduled start, set about 24 hours before and kept as it stood once the game starts, so it isn't observed weather), and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
+    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. phase says how to show the game: pregame, live, final, or off for one postponed, suspended or cancelled. started says whether play has begun, so it tells a game called off partway from one that never began; for a delayed or called-off game, false means no sign of play, not proof there was none. Also returns the teams, the venue, started_at and ended_at once play starts and ends, weather for a game at an outdoor US venue in the NFL, college football, MLB, MLS or the NWSL (the National Weather Service forecast for the hour of the scheduled start, set about 24 hours before and kept as it stood once the game starts, so it isn't observed weather), and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -403,6 +411,12 @@
         },
         "status": {
           "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "started": {
+          "type": "boolean"
         },
         "scheduled_at": {
           "type": "string"
