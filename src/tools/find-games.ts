@@ -5,7 +5,7 @@ import { type CallContext, ToolInputError } from '../context.js';
 import { fitCount, TARGET_TOKENS } from '../output.js';
 import { displayName, isExactMatch, rankTeams, TeamIndex, type TeamRef, teamRef } from '../teams.js';
 import { DEFAULT_TIME_ZONE, formatClock, isTimeZone, localParts, resolveDate } from '../time.js';
-import { defineTool, leagueArg, listTeams, outputSchema, type PeriodRules, periodLabel, periodRules, teamRefSchema } from './common.js';
+import { defineTool, leagueArg, listTeams, outputSchema, type PeriodRules, periodLabel, periodRules, phaseView, teamRefSchema } from './common.js';
 
 const MAX_RANGE_DAYS = 31;
 const LIVE_STATUSES = new Set<Game['status']>(['inprogress', 'halftime', 'delayed']);
@@ -17,6 +17,8 @@ const datetime = z.string().regex(DATETIME, 'Use an ISO 8601 datetime with a zon
 const gameRow = z.object({
   id: z.string(),
   status: z.string(),
+  phase: z.string().optional().describe('pregame, live, final, or off for a postponed, suspended or cancelled game.'),
+  started: z.boolean().optional().describe('Whether play has begun. For a delayed or called-off game, false means no sign of play.'),
   scheduled_at: z.string().describe('Start time, UTC.'),
   local_time: z.string().optional().describe('Start time in tz, YYYY-MM-DD HH:MM.'),
   away: z.string(),
@@ -203,6 +205,7 @@ function gameView(
   return {
     id: game.id,
     status: game.status,
+    ...phaseView(game),
     scheduled_at: game.scheduled_at,
     local_time: game.status === 'time_tbd' ? undefined : `${local.date} ${local.time}`,
     away: teamName(game.away_team_market, game.away_team_name) ?? teams.name(game.away_team_id) ?? game.away_team_id,

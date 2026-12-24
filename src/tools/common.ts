@@ -94,6 +94,15 @@ export function gameTeams(detail: GameDetail): { index: TeamIndex; away: TeamRef
   };
 }
 
+/**
+ * How to show a game and whether play has begun, which `@statpad/sdk` 0.1.3's types don't have yet.
+ * Both are left out when the API doesn't send them.
+ */
+export function phaseView(game: object): { phase?: string; started?: boolean } {
+  const { phase, started } = game as { phase?: string; started?: boolean };
+  return { phase, started };
+}
+
 export async function getGame(ctx: CallContext, league: string, gameId: string): Promise<GameDetail> {
   const { data } = await ctx.request((signal) => ctx.statpad.games.getGame({ path: { league, game_id: gameId }, signal }));
   return data;
