@@ -2,6 +2,7 @@ import { type ChangeList, type GameDetail, type LiveState, type Play, type PlayG
 import * as z from 'zod/v4';
 
 import type { CallContext } from '../context.js';
+import { sportOf } from '../coverage.js';
 import { fitCount, MAX_TOKENS, TARGET_TOKENS } from '../output.js';
 import type { TeamIndex } from '../teams.js';
 import { formatClock } from '../time.js';
@@ -29,27 +30,6 @@ const CHANGES_PAGE = 500;
 const MAX_LIMIT = 50;
 /** More at-bats than a 9-inning game has. A long extra-inning game can still trim to MAX_TOKENS. */
 const MAX_DRIVES = 150;
-
-/** The sport of each league Statpad serves, for the note on a game without drives or at-bats. */
-const SPORTS: Record<string, string> = {
-  nfl: 'football',
-  ncaaf: 'football',
-  nba: 'basketball',
-  ncaab: 'basketball',
-  wnba: 'basketball',
-  mlb: 'baseball',
-  nhl: 'hockey',
-  epl: 'soccer',
-  laliga: 'soccer',
-  bundesliga: 'soccer',
-  seriea: 'soccer',
-  ligue1: 'soccer',
-  ucl: 'soccer',
-  uel: 'soccer',
-  ligamx: 'soccer',
-  mls: 'soccer',
-  nwsl: 'soccer',
-};
 
 /** Statuses after which a game gets no more drives or at-bats. */
 const FINISHED = new Set<GameDetail['game']['status']>(['complete', 'closed', 'cancelled']);
@@ -202,7 +182,7 @@ async function plays(args: Args, ctx: CallContext): Promise<Output> {
 
 async function drives(args: Args, ctx: CallContext): Promise<Output> {
   const path = { league: args.league, game_id: args.game_id };
-  const baseball = SPORTS[args.league] === 'baseball';
+  const baseball = sportOf(args.league) === 'baseball';
   const [detail, groups, players] = await Promise.all([
     getGame(ctx, args.league, args.game_id),
     ctx.request((signal) => ctx.statpad.playByPlay.listPlayGroups({ path, query: { limit: 500 }, signal })).then((r) => r.data),
@@ -229,7 +209,7 @@ async function drives(args: Args, ctx: CallContext): Promise<Output> {
 }
 
 function noDrivesNote(league: string, status: GameDetail['game']['status']): string {
-  switch (SPORTS[league]) {
+  switch (sportOf(league)) {
     case 'football':
       if (FINISHED.has(status)) return 'Statpad has no drives for this game. Use mode recent or scoring for its plays.';
       return 'This game has no drives yet. They appear once the first drive starts.';

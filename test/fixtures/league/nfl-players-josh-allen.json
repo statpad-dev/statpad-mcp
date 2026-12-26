@@ -1,0 +1,52 @@
+{
+  "ambiguous": true,
+  "data": [
+    {
+      "first_name": "Josh",
+      "full_name": "Josh Allen",
+      "id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+      "last_name": "Allen",
+      "match": "exact",
+      "primary_position": "QB",
+      "team_id": "01a1cca4-3e05-7c90-a80f-05893446d191"
+    },
+    {
+      "first_name": "Josh",
+      "full_name": "Josh Hines-Allen",
+      "id": "01a1e097-599e-7a95-b95f-d94e8acae431",
+      "last_name": "Hines-Allen",
+      "match": "partial",
+      "primary_position": "DE",
+      "team_id": "01a1cd8e-8e84-7299-a4a0-d429f6bad366"
+    }
+  ],
+  "next_cursor": null,
+  "teams": [
+    {
+      "active": true,
+      "alias": "BUF",
+      "alternate_color": "#C60C30",
+      "color": "#00338D",
+      "id": "01a1cca4-3e05-7c90-a80f-05893446d191",
+      "league": "nfl",
+      "market": "Buffalo",
+      "name": "Bills",
+      "updated_at": "2026-11-18T16:53:54.668591Z",
+      "venue_id": null,
+      "version": 3
+    },
+    {
+      "active": true,
+      "alias": "JAX",
+      "alternate_color": "#D7A22A",
+      "color": "#006778",
+      "id": "01a1cd8e-8e84-7299-a4a0-d429f6bad366",
+      "league": "nfl",
+      "market": "Jacksonville",
+      "name": "Jaguars",
+      "updated_at": "2026-11-18T16:53:56.761272Z",
+      "venue_id": null,
+      "version": 3
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 [![CI](https://github.com/statpad-dev/statpad-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/statpad-dev/statpad-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An MCP server that lets AI agents read [Statpad](https://statpad.dev), a live sports data API. Connect it to Claude, Cursor or any MCP client, and the agent can look up schedules, live scores and game situations, play-by-play, drives, at-bats and box scores for the leagues on your plan.
+An MCP server that lets AI agents read [Statpad](https://statpad.dev), a live sports data API. Connect it to Claude, Cursor or any MCP client, and the agent can look up schedules, live scores and game situations, play-by-play, box scores, standings, rosters, injuries, transactions, players and season leaders for the leagues on your plan.
 
 It only reads data. Run it on your computer over stdio with Node.js 20 or later, or connect to the hosted server at `https://mcp.statpad.dev/mcp`, which serves the same tools with nothing to install.
 
@@ -125,28 +125,40 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `find_teams` | Teams in one league and their ids, matched by name, city or abbreviation, ignoring case and accents. |
 | `find_games` | One league's games for a day, a time range of up to 31 days, an NFL or college football week, or the games live right now, with ids, status, start time, teams and scores, and the period and clock of a game in progress. It can narrow to one team. |
 | `get_game` | One game's status, score and live situation, such as period, clock, possession, down and distance, or the count, outs and runners on base, with the time Statpad last updated it, and the weather forecast for a game at an outdoor US venue. |
-| `get_box_score` | Player stat lines grouped by category, filtered by team, player or category. |
+| `get_box_score` | One game's score by period, team totals and player stat lines, filtered by team, player or category. |
 | `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |
+| `get_standings` | A league's regular-season standings, by conference and division where it has them, or the soccer table. |
+| `get_roster` | A team's roster today or on an earlier day, its depth chart, or the players in one game, with starters where the league marks them. |
+| `get_injuries` | Open injuries in a league, on a team or for a player, with status, injury and expected return where known. |
+| `get_transactions` | Signings, releases, trades and other roster moves, newest first, for a league, team or player. |
+| `get_player` | A player found by name, with their team, position and season stats. |
+| `get_leaders` | A league's or a team's players ranked by a season stat. |
+
+A long list comes in pages: the result has `next_offset`, and the agent passes it back as `offset`.
 
 Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL (in its offseason until February 2027). `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
 
-Ask questions in your own words, such as "What's the score of the Bills game?", "Who led the Vikings in receiving on Sunday?" or "What happened on the last drive?". The agent picks the tools.
+Ask questions in your own words, such as "What's the score of the Bills game?", "Who led the Vikings in receiving on Sunday?", "Where are the Lakers in the standings?" or "Who's questionable for the Chiefs?". The agent picks the tools.
+
+Every league has schedules, box scores for the games Statpad has collected, and team rosters. Some data covers only some leagues, and for the others the tool says that Statpad doesn't have it:
+
+| Data | Leagues |
+| --- | --- |
+| Standings | NFL, NBA, NHL, Premier League, LaLiga, Bundesliga, Serie A |
+| Injuries | NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL |
+| Transactions | NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL |
+
+Depth charts and season stats also vary by league and time of year. [Coverage by league](https://statpad.dev/docs/coverage) has the details.
 
 ## What isn't available yet
 
-The server can't read these yet. Its instructions list them, so the agent tells you they're unavailable instead of guessing:
+Statpad has none of these. The server's instructions list them, so the agent tells you they're unavailable instead of guessing:
 
-- standings
-- injuries, which Statpad's API has for the NFL, NCAAF, NHL, MLB, NBA, NCAAB, WNBA, MLS and NWSL but the server has no tool for yet
-- team rosters, which Statpad's API has for every league but the server has no tool for yet
-- transactions
-- depth charts
-- betting odds
-- season stats and league leaders
-- player profiles and player search
-- team totals and score by period in box scores
+- betting odds and predictions
+- polls and rankings
+- contracts and awards
 
-For a team total, the agent can add up player lines, and it says when it did. MLB box score lines don't have doubles, triples, stolen bases or pitching decisions yet, and some MLB games, such as some spring training games, have no pitch counts in the lines.
+It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB box score lines don't have doubles, triples, stolen bases or pitching decisions yet, and some MLB games, such as some spring training games, have no pitch counts in the lines.
 
 Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. Earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
 
@@ -156,7 +168,7 @@ The server keeps each tool call small, so an agent can't run up your usage by ac
 
 - A tool call sends at most 3 requests to Statpad, and gives up after 10 seconds.
 - The server retries a failed request once, and never retries a `quota_exhausted` answer.
-- A result aims for about 2,000 tokens and never goes past about 6,000. When it trims a list, it says so and tells the agent how to ask for the rest, such as filtering a box score by team.
+- A result aims for about 2,000 tokens and never goes past about 6,000. When it trims a list, it says so and tells the agent how to ask for the rest, such as the next page or a filter by team.
 - When less than 5% of your monthly allowance is left, every result carries a warning that the agent passes on to you.
 
 Every request the server sends uses your plan's request rate, and every one except a 304 counts against its monthly allowance. The [rate limits guide](https://statpad.dev/docs/get-started/rate-limits) explains the rate and the allowance.

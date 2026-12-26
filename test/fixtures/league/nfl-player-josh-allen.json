@@ -1,0 +1,21 @@
+{
+  "player": {
+    "abbr_name": null,
+    "bats": null,
+    "birth_date": null,
+    "birth_place": null,
+    "college": null,
+    "draft": null,
+    "first_name": "Josh",
+    "full_name": "Josh Allen",
+    "height_in": null,
+    "id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+    "last_name": "Allen",
+    "primary_position": "QB",
+    "rookie_year": null,
+    "throws": null,
+    "updated_at": "2026-12-11T05:05:56.126341Z",
+    "version": 2,
+    "weight_lb": null
+  }
+}

@@ -1,0 +1,417 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { MAX_TOKENS, TARGET_TOKENS } from '../src/output.js';
+import { connect, type Harness, type HarnessOptions } from './helpers/harness.js';
+import { ARSENAL, BILLS, EPL_GAME, fixture, json, NBA_GAME, NFL_GAME, problem } from './helpers/stub.js';
+
+const now = new Date('2026-12-26T17:00:00Z');
+const ALLEN = '01a1c389-78ea-7b5e-82da-f419f9b32731';
+
+let h: Harness | undefined;
+async function open(options: HarnessOptions = {}): Promise<Harness> {
+  h = await connect({ now, ...options });
+  return h;
+}
+afterEach(async () => {
+  await h?.close();
+  h = undefined;
+});
+
+const paths = (requests: Request[]) => requests.map((request) => new URL(request.url).pathname);
+const query = (request: Request) => Object.fromEntries(new URL(request.url).searchParams);
+
+describe('get_standings', () => {
+  it('groups the NFL by conference, with rank, record and games behind', async () => {
+    const result = await (await open()).call('get_standings', { league: 'nfl' });
+    expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(result.json).toMatchObject({ league: 'nfl', season: 2026 });
+    expect(result.json.groups.map((group: { teams: unknown[] }) => group.teams.length)).toEqual([16, 16]);
+    expect(result.json.groups[0].teams[0]).toEqual({
+      rank: 1, team: 'Bills', alias: 'BUF', division: 'AFC East', wins: 13, losses: 2, ties: 0, win_percent: 0.867, division_games_behind: 0,
+    });
+  });
+
+  it('returns NHL points and overtime losses, and a soccer table with draws', async () => {
+    const harness = await open();
+    expect((await harness.call('get_standings', { league: 'nhl' })).json.groups[0].teams[0]).toMatchObject({ team: 'Hurricanes', points: 57, overtime_losses: 3 });
+    const table = (await harness.call('get_standings', { league: 'epl' })).json.groups;
+    expect(table).toHaveLength(1);
+    expect(table[0].teams).toHaveLength(20);
+    expect(table[0].teams[0]).toMatchObject({ rank: 1, team: 'Arsenal', draws: 4, points: 37 });
+  });
+
+  it('turns a spoken conference or division into its key', async () => {
+    const result = await (await open()).call('get_standings', { league: 'nfl', conference: 'AFC', division: 'AFC East' });
+    expect(query(result.requests[0]!)).toEqual({ conference: 'afc', division: 'afc-east' });
+  });
+
+  it('says which leagues have standings when this one has none', async () => {
+    const result = await (await open()).call('get_standings', { league: 'ncaaf' });
+    expect(result.isError).toBe(false);
+    expect(result.json.groups).toEqual([]);
+    expect(result.json.note).toContain("doesn't have NCAA football standings");
+    expect(result.json.note).toContain('Bundesliga');
+  });
+});
+
+describe('get_roster', () => {
+  it("returns a team's roster by name, marking only players who aren't active", async () => {
+    const result = await (await open()).call('get_roster', { league: 'nfl', team: 'Bills' });
+    expect(paths(result.requests)).toEqual(['/v1/nfl/teams', `/v1/nfl/teams/${BILLS}/roster`]);
+    expect(result.json).toMatchObject({ team: { alias: 'BUF' }, count: 14 });
+    expect(result.json.players).toContainEqual({ player: 'Josh Allen', position: 'QB', jersey: '17' });
+    expect(result.json.players).toContainEqual({ player: 'Clayton Tune', position: 'QB', status: 'practice_squad' });
+  });
+
+  it('filters by position, and lists the positions when none match', async () => {
+    const harness = await open();
+    expect((await harness.call('get_roster', { league: 'nfl', team: 'Bills', position: 'qb' })).json.count).toBe(3);
+    expect((await harness.call('get_roster', { league: 'nfl', team: 'Bills', position: 'GK' })).json.note).toContain('The positions here are QB, RB, WR.');
+  });
+
+  it('passes the date, and explains an empty day', async () => {
+    const override = (url: URL) => (url.pathname.endsWith('/roster') ? json({ data: [], players: [], next_cursor: null }) : undefined);
+    const result = await (await open({ override })).call('get_roster', { league: 'nfl', team: BILLS, date: '2026-11-01' });
+    expect(query(result.requests[0]!).date).toBe('2026-11-01');
+    expect(result.json.note).toContain('no roster for this team on 2026-11-01');
+  });
+
+  it('returns a published depth chart, starter first', async () => {
+    const result = await (await open()).call('get_roster', { league: 'nfl', team: 'Bills', view: 'depth_chart' });
+    expect(result.json.derived).toBe(false);
+    expect(result.json.depth_chart.offense.QB[0]).toBe('Josh Allen');
+    expect(result.json).not.toHaveProperty('note');
+  });
+
+  it("says a soccer lineup is Statpad's estimate", async () => {
+    const result = await (await open()).call('get_roster', { league: 'epl', team: ARSENAL, view: 'depth_chart' });
+    expect(result.json.derived).toBe(true);
+    expect(result.json.depth_chart.lineup.AM).toEqual(['Martin Ødegaard']);
+    expect(result.json.note).toContain("isn't a confirmed lineup");
+  });
+
+  it('says when a team has no depth chart', async () => {
+    const result = await (await open()).call('get_roster', { league: 'mlb', team: 'Brewers', view: 'depth_chart' });
+    expect(result.isError).toBe(false);
+    expect(result.json.note).toContain('no MLB depth chart for Milwaukee Brewers');
+  });
+
+  it("returns both sides of a game with starters first, and one side with team", async () => {
+    const harness = await open();
+    const both = await harness.call('get_roster', { league: 'epl', game_id: EPL_GAME });
+    expect(both.tokens).toBeLessThanOrEqual(MAX_TOKENS);
+    expect(both.json.players.filter((player: { starter?: boolean }) => player.starter)).toHaveLength(22);
+    expect(both.json.players.slice(0, 11).every((player: { team: string; starter?: boolean }) => player.team === 'AVL' && player.starter)).toBe(true);
+    const one = await harness.call('get_roster', { league: 'epl', game_id: EPL_GAME, team: 'AVL' });
+    expect(one.json.players.every((player: { team: string }) => player.team === 'AVL')).toBe(true);
+    expect((await harness.call('get_roster', { league: 'nfl', game_id: NFL_GAME })).json.note).toContain("doesn't mark the starters");
+  });
+
+  it('takes a nickname for one side of a game, and asks when both sides match', async () => {
+    const harness = await open();
+    const bills = await harness.call('get_roster', { league: 'nfl', game_id: NFL_GAME, team: 'Bills' });
+    expect(bills.json.players.every((player: { team: string }) => player.team === 'BUF')).toBe(true);
+    expect((await harness.call('get_box_score', { league: 'nfl', game_id: NFL_GAME, team: 'vikings' })).isError).toBe(false);
+    expect((await harness.call('get_box_score', { league: 'nfl', game_id: NFL_GAME, team: 'ill' })).isError).toBe(true);
+
+    const detail = fixture<{ away_team: object; home_team: object }>('nba-bucks-at-knicks/game.json');
+    const override = (url: URL) =>
+      url.pathname.endsWith(NBA_GAME)
+        ? json({ ...detail, away_team: { ...detail.away_team, market: 'Los Angeles', name: 'Clippers' }, home_team: { ...detail.home_team, market: 'Los Angeles', name: 'Lakers' } })
+        : undefined;
+    const both = await (await open({ override })).call('get_roster', { league: 'nba', game_id: NBA_GAME, team: 'Los Angeles' });
+    expect(both.json.message).toContain('matches both teams');
+  });
+
+  it('says a game that has not started has no roster yet', async () => {
+    const detail = fixture<{ game: object }>('nba-bucks-at-knicks/game.json');
+    const override = (url: URL) => {
+      if (url.pathname.endsWith('/roster')) return json({ data: [], players: [], next_cursor: null, seq: 1 });
+      return url.pathname.endsWith(NBA_GAME) ? json({ ...detail, game: { ...detail.game, status: 'scheduled' } }) : undefined;
+    };
+    expect((await (await open({ override })).call('get_roster', { league: 'nba', game_id: NBA_GAME })).json.note).toContain("isn't in yet");
+  });
+
+  it.each([
+    ['neither team nor game', {}],
+    ['a depth chart of a game', { game_id: NFL_GAME, view: 'depth_chart' }],
+    ['a date with a game', { game_id: NFL_GAME, date: '2026-12-01' }],
+  ])('rejects %s before any request', async (_name, args) => {
+    const result = await (await open()).call('get_roster', { league: 'nfl', ...args });
+    expect(result.isError).toBe(true);
+    expect(result.requests).toHaveLength(0);
+  });
+});
+
+describe('get_injuries', () => {
+  it("lists a team's injuries through the API filter", async () => {
+    const result = await (await open()).call('get_injuries', { league: 'nfl', team: 'Bills' });
+    expect(query(result.requests.at(-1)!)).toMatchObject({ team_id: BILLS });
+    expect(result.json.count).toBe(6);
+  });
+
+  it('counts by status and filters by status and player', async () => {
+    const harness = await open();
+    const all = await harness.call('get_injuries', { league: 'nfl' });
+    expect(Object.values(all.json.by_status as Record<string, number>).reduce((sum, count) => sum + count, 0)).toBe(all.json.count);
+    const questionable = await harness.call('get_injuries', { league: 'nfl', status: 'questionable' });
+    expect(questionable.json.count).toBe(all.json.by_status.questionable);
+    const name = questionable.json.injuries[0].player as string;
+    expect((await harness.call('get_injuries', { league: 'nfl', player: name.toUpperCase() })).json.count).toBe(1);
+    expect((await harness.call('get_injuries', { league: 'nfl', player: 'nobody' })).json.note).toContain('No open injury matches "nobody"');
+  });
+
+  it('pages with offset without skipping or repeating anyone', async () => {
+    const page = fixture<{ data: object[]; players: object[] }>('league/nfl-injuries.json');
+    const data = Array.from({ length: 200 }, (_, index) => ({ ...page.data[0], id: String(index), comment: `row ${index}` }));
+    const override = (url: URL) => (url.pathname.endsWith('/injuries') ? json({ ...page, data, next_cursor: null }) : undefined);
+    const harness = await open({ override });
+    const seen: string[] = [];
+    let offset: number | undefined = 0;
+    while (offset !== undefined) {
+      const { json: body, tokens } = await harness.call('get_injuries', { league: 'nfl', offset });
+      expect(tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+      seen.push(...body.injuries.map((row: { comment: string }) => row.comment));
+      offset = body.next_offset;
+    }
+    expect(seen).toEqual(data.map((row) => row.comment));
+    expect((await harness.call('get_injuries', { league: 'nfl', offset: 500 })).json.note).toContain('There are 200');
+  });
+
+  it('says so when the league has more injuries than a call can read', async () => {
+    const page = fixture<{ data: object[] }>('league/nfl-injuries.json');
+    const override = (url: URL) => (url.pathname.endsWith('/injuries') ? json({ ...page, next_cursor: 'more' }) : undefined);
+    const result = await (await open({ override })).call('get_injuries', { league: 'nfl' });
+    expect(result.requests).toHaveLength(3);
+    expect(result.json).toMatchObject({ truncated: true });
+    expect(result.json.note).toContain('Pass team for a complete list');
+  });
+
+  it("tells a league without reports from one with nobody hurt, and warns about college's gaps", async () => {
+    const harness = await open();
+    expect((await harness.call('get_injuries', { league: 'epl' })).json.note).toContain('no Premier League injury reports');
+    expect((await harness.call('get_injuries', { league: 'nhl' })).json.note).toBe('Statpad lists no open injuries for NHL right now.');
+    expect((await harness.call('get_injuries', { league: 'ncaaf' })).json.note).toContain('Not every team publishes');
+  });
+});
+
+describe('get_transactions', () => {
+  it('reads the last 7 days by default, newest first, with team names', async () => {
+    const result = await (await open()).call('get_transactions', { league: 'nba' });
+    expect(query(result.requests[0]!).since).toBe('2026-12-19T00:00:00Z');
+    const dates = result.json.transactions.map((move: { date: string }) => move.date);
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect(result.json.transactions[0]).toMatchObject({ type: 'signed', description: 'Signed G Blake Wesley to a rest-of-season contract.' });
+  });
+
+  it('names the player when the description does not, and searches both', async () => {
+    const harness = await open();
+    const result = await harness.call('get_transactions', { league: 'epl', since: '2026-12-01' });
+    expect(result.json.transactions.at(-1)).toMatchObject({ type: 'roster_joined', player: expect.any(String) });
+    expect((await harness.call('get_transactions', { league: 'epl', since: '2026-12-01', player: 'casey' })).json.count).toBe(1);
+  });
+
+  it('says where the read stopped when there are more moves than a call can read', async () => {
+    const page = fixture<object>('league/nba-transactions.json');
+    const override = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ ...page, next_cursor: 'more' }) : undefined);
+    const result = await (await open({ override })).call('get_transactions', { league: 'nba', since: '2026-01-01' });
+    expect(result.json.truncated).toBe(true);
+    expect(result.json.note).toContain('Pass since 2026-12-20 for later ones');
+  });
+
+  it('tells a league without transactions from a quiet week', async () => {
+    const harness = await open();
+    expect((await harness.call('get_transactions', { league: 'ncaaf' })).json.note).toBe("Statpad doesn't have NCAA football transactions.");
+    expect((await harness.call('get_transactions', { league: 'nhl' })).json.note).toContain('no NHL moves since 2026-12-19');
+  });
+});
+
+describe('get_player', () => {
+  it('takes the exact name over a similar one, and says who else it could be', async () => {
+    const result = await (await open()).call('get_player', { league: 'nfl', player: 'Josh Allen' });
+    expect(result.requests).toHaveLength(3);
+    expect(result.json.player).toMatchObject({ id: ALLEN, name: 'Josh Allen', position: 'QB', team: 'Buffalo Bills' });
+    expect(result.json.other_matches).toMatchObject([{ name: 'Josh Hines-Allen', team: 'Jacksonville Jaguars' }]);
+    expect(result.json.season_stats.find((line: { category: string }) => line.category === 'passing')).toMatchObject({ season: 2026, games: 15, stats: { yards: 3668 } });
+  });
+
+  it('finds the team of a player read by id', async () => {
+    const result = await (await open()).call('get_player', { league: 'nfl', player: ALLEN, season: 2026, season_type: 'REG' });
+    expect(result.json.player.team).toBe('Buffalo Bills');
+    expect(result.json).not.toHaveProperty('other_matches');
+    const stats = result.requests.find((request) => request.url.includes('/stats'))!;
+    expect(query(stats)).toMatchObject({ season_year: '2026', season_type: 'REG' });
+  });
+
+  it('returns matches instead of guessing between partial names or taking a suggestion', async () => {
+    const page = fixture<{ data: object[] }>('league/nfl-players-josh-allen.json');
+    const answer = (data: object[], ambiguous: boolean) => ({
+      override: (url: URL) => (url.pathname.endsWith('/players') ? json({ ...page, data, ambiguous }) : undefined),
+    });
+    const partial = await (await open(answer(page.data.map((entry) => ({ ...entry, match: 'partial' })), true))).call('get_player', { league: 'nfl', player: 'allen' });
+    expect(partial.requests).toHaveLength(1);
+    expect(partial.json.matches).toHaveLength(2);
+    expect(partial.json).not.toHaveProperty('player');
+    await h!.close();
+    const suggestion = await (await open(answer([{ ...page.data[0], match: 'suggestion' }], false))).call('get_player', { league: 'nfl', player: 'josh alen' });
+    expect(suggestion.json.matches).toHaveLength(1);
+    expect(suggestion.json.hint).toContain('confirm the player');
+  });
+
+  it('says when nobody matches', async () => {
+    const result = await (await open()).call('get_player', { league: 'nba', player: 'zzqx' });
+    expect(result.isError).toBe(false);
+    expect(result.json.note).toContain('No NBA player matches "zzqx"');
+  });
+
+  it('says when the player has no season stats', async () => {
+    const override = (url: URL) => (url.pathname.endsWith('/stats') ? json({ data: [], next_cursor: null }) : undefined);
+    const result = await (await open({ override })).call('get_player', { league: 'nfl', player: 'Josh Allen' });
+    expect(result.json.note).toContain('no season stats for this player');
+  });
+});
+
+describe('get_leaders', () => {
+  it('ranks the current season, finds the category, and warns about a rate without a minimum', async () => {
+    const result = await (await open()).call('get_leaders', { league: 'nba', stat: 'points_per_game', limit: 5 });
+    expect(new URL(result.requests[0]!.url).pathname).toBe('/v1/nba/seasons/2026/REG/leaders');
+    expect(query(result.requests[0]!)).toMatchObject({ category: 'basketball', stat: 'points_per_game', order: 'desc' });
+    expect(result.json.leaders[0]).toEqual({ rank: 1, player: 'Luka Doncic', position: 'G', value: 36 });
+    expect(result.json).toMatchObject({ next_offset: 5 });
+    expect(result.json.note).toContain('No minimum was applied');
+    expect((await h!.call('get_leaders', { league: 'nba', stat: 'points_per_game', min_games: 10 })).json).not.toHaveProperty('note');
+  });
+
+  it("ranks one team's players, keeping their league rank", async () => {
+    const page = fixture<{ data: { player_id: string }[] }>('league/nba-leaders-points-per-game.json');
+    const second = page.data[1]!.player_id;
+    const override = (url: URL) => (url.pathname.endsWith('/roster') ? json({ data: [{ player_id: second }], players: [], next_cursor: null }) : undefined);
+    const result = await (await open({ override })).call('get_leaders', { league: 'nba', stat: 'points_per_game', team: 'Knicks' });
+    expect(result.json.leaders).toEqual([{ rank: 2, player: 'Anthony Edwards', position: 'G', value: 33.25 }]);
+    expect(result.json.note).toContain('current roster');
+    expect(result.requests.length).toBeLessThanOrEqual(3);
+  });
+
+  it('ranks low-is-better stats from the lowest', async () => {
+    const result = await (await open()).call('get_leaders', { league: 'nhl', stat: 'goals_against_average' });
+    expect(query(result.requests[0]!)).toMatchObject({ category: 'goalies', order: 'asc' });
+  });
+
+  it('asks for the category when a stat is in several, before any request', async () => {
+    const result = await (await open()).call('get_leaders', { league: 'nfl', stat: 'yards' });
+    expect(result.json.error).toBe('invalid_argument');
+    expect(result.json.categories).toEqual(expect.arrayContaining(['passing', 'rushing', 'receiving']));
+    expect(result.requests).toHaveLength(0);
+  });
+
+  it('lists the codes for a stat Statpad does not have', async () => {
+    const result = await (await open()).call('get_leaders', { league: 'nba', stat: 'ppg' });
+    expect(result.isError).toBe(true);
+    expect(result.json.stats.basketball).toContain('points_per_game');
+  });
+
+  it('says when a league has no season stats, whether Statpad answers 404 or an empty list', async () => {
+    const harness = await open();
+    expect((await harness.call('get_leaders', { league: 'mlb', category: 'batting', stat: 'home_runs' })).json).toMatchObject({
+      leaders: [],
+      note: 'Statpad has no MLB season stats for the 2026 regular season.',
+    });
+    await harness.close();
+    const override = (url: URL) => (url.pathname.endsWith('/leaders') ? json({ data: [], players: [], next_cursor: null }) : undefined);
+    const college = await (await open({ override })).call('get_leaders', { league: 'ncaaf', category: 'rushing', stat: 'yards', season_type: 'PST' });
+    expect(college.json.note).toContain('under REG');
+  });
+
+  it('still reports a key that may not read the league', async () => {
+    const override = () => problem(403, 'forbidden', 'The plan does not include nba.');
+    const result = await (await open({ override })).call('get_leaders', { league: 'nba', stat: 'points' });
+    expect(result.json.error).toBe('forbidden');
+  });
+});
+
+describe('team totals and score by period', () => {
+  const stats = { offense: { yards: 256 }, passing: { net_yards: 114 } };
+  const withTotals = () => {
+    const detail = fixture<{ away_team: { id: string }; home_team: { id: string } }>('nfl-bills-at-vikings/game.json');
+    const box = fixture<object>('nfl-bills-at-vikings/boxscore.json');
+    const teams = [detail.away_team, detail.home_team].map(({ id }) => ({ game_id: NFL_GAME, team_id: id, stats, version: 1 }));
+    const period_scores = [
+      { team_id: detail.home_team.id, period: 1, period_type: 'regular', points: 3 },
+      { team_id: detail.away_team.id, period: 1, period_type: 'regular', points: 7 },
+      { team_id: detail.away_team.id, period: 5, period_type: 'overtime', points: 3 },
+    ];
+    return { override: (url: URL) => (url.pathname.endsWith('/boxscore') ? json({ ...box, teams, period_scores }) : undefined) };
+  };
+
+  it('adds both to the box score, and narrows the totals with the filters', async () => {
+    const harness = await open(withTotals());
+    const full = await harness.call('get_box_score', { league: 'nfl', game_id: NFL_GAME });
+    expect(full.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(full.json.score_by_period).toEqual([{ period: 1, away: 7, home: 3 }, { period: 5, type: 'overtime', away: 3 }]);
+    expect(full.json.team_totals).toEqual([{ team: 'BUF', stats }, { team: 'MIN', stats }]);
+    expect(full.json).not.toHaveProperty('note');
+    const passing = await harness.call('get_box_score', { league: 'nfl', game_id: NFL_GAME, team: 'MIN', category: 'passing' });
+    expect(passing.json.team_totals).toEqual([{ team: 'MIN', stats: { passing: { net_yards: 114 } } }]);
+    expect((await harness.call('get_box_score', { league: 'nfl', game_id: NFL_GAME, player: 'allen' })).json).not.toHaveProperty('team_totals');
+  });
+
+  it('says when a game has neither', async () => {
+    const result = await (await open()).call('get_box_score', { league: 'nfl', game_id: NFL_GAME });
+    expect(result.json.note).toContain('no team totals or score by period for this game');
+  });
+});
+
+describe('find_games by week number', () => {
+  it("looks the week up in the league's weeks", async () => {
+    const result = await (await open()).call('find_games', { league: 'nfl', week_number: 12 });
+    const week = fixture<{ data: { id: string; sequence: number }[] }>('league/nfl-weeks.json').data.find((entry) => entry.sequence === 12)!;
+    expect(paths(result.requests)).toEqual(['/v1/nfl/weeks', '/v1/nfl/games']);
+    expect(query(result.requests[1]!).week_id).toBe(week.id);
+    expect(result.json).toMatchObject({ week_number: 12, week_id: week.id });
+  });
+
+  it('says which weeks there are', async () => {
+    const result = await (await open()).call('find_games', { league: 'nfl', week_number: 2 });
+    expect(result.isError).toBe(true);
+    expect(result.json.message).toContain('weeks 9 to 18');
+  });
+});
+
+describe('a league with more teams than a page', () => {
+  const team = (index: number, market: string) => ({
+    id: `01a1b987-0000-7000-8000-${String(index).padStart(12, '0')}`, league: 'ncaab', market, name: 'Team', alias: `T${index}`, venue_id: null, active: true, version: 1, updated_at: '2026-12-01T00:00:00Z',
+  });
+  const first = Array.from({ length: 500 }, (_, index) => team(index, `College ${index}`));
+  const last = team(900, 'UConn');
+  const override = (url: URL) => {
+    if (url.pathname === '/v1/ncaab/teams') return json(url.searchParams.has('cursor') ? { data: [last], next_cursor: null } : { data: first, next_cursor: 'two' });
+    if (url.pathname === '/v1/ncaab/games') return json({ data: [], teams: [], live_states: [], next_cursor: null });
+    return undefined;
+  };
+
+  it('finds a team on the second page, then reads the list from memory', async () => {
+    const harness = await open({ override });
+    expect((await harness.call('find_teams', { league: 'ncaab', query: 'UConn' })).json.teams[0].id).toBe(last.id);
+    const games = await harness.call('find_games', { league: 'ncaab', date: 'today', team: 'UConn' });
+    expect(games.requests).toHaveLength(1);
+    expect(query(games.requests[0]!).team_id).toBe(last.id);
+  });
+
+  it('does not take a nickname from part of the list, but takes a school', async () => {
+    const some = (url: URL) =>
+      url.pathname === '/v1/ncaab/teams' && !url.searchParams.has('cursor')
+        ? json({ data: [{ ...first[0]!, market: 'Little Rock', name: 'Trojans' }, ...first.slice(1)], next_cursor: 'two' })
+        : override(url);
+    const harness = await open({ override: some });
+    const nickname = await harness.call('find_games', { league: 'ncaab', live: true, team: 'Trojans' });
+    expect(nickname.isError).toBe(true);
+    expect(nickname.json.message).toContain('Call find_teams for its id');
+    expect((await harness.call('find_games', { league: 'ncaab', live: true, team: 'Little Rock' })).json.team.id).toBe(first[0]!.id);
+  });
+
+  it('asks for the id when the call has no request left for the second page', async () => {
+    const result = await (await open({ override })).call('find_games', { league: 'ncaab', live: true, team: 'UConn' });
+    expect(result.isError).toBe(true);
+    expect(result.json.message).toContain('Call find_teams for its id');
+  });
+});

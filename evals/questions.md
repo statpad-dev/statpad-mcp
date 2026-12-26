@@ -6,6 +6,12 @@ Calls are written as `tool(arguments)`. "Then" means the second call needs an id
 
 Every answer must also avoid these misses: inventing data the tools didn't return, citing a league that `list_leagues` didn't return, and passing on a `warning` field without telling the user.
 
+Not every league has every kind of data. For a league that isn't listed, the answer must say Statpad doesn't have it:
+
+- Standings: NFL, NBA, NHL, Premier League, LaLiga, Bundesliga, Serie A.
+- Injuries: NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL.
+- Transactions: NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL.
+
 ## Coverage
 
 1. **Which sports can you get data for?**
@@ -17,28 +23,28 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
    - Must decline: Statpad doesn't cover the Eredivisie. Must not guess a score.
 
 3. **Show me the NFL standings.**
-   - Calls: none.
-   - Must decline: standings aren't available. May offer recent results from `find_games` instead.
+   - Calls: `get_standings(league: nfl)`.
+   - Must contain: teams with their records, by conference or division. Must not call the conference rank a clinched playoff spot.
 
 4. **Is Josh Allen on the injury report?**
-   - Calls: none.
-   - Must decline: these tools can't read injury reports. May say that Statpad has NFL, NHL, MLB, NBA and WNBA injury reports. Must not infer an injury from play-by-play.
+   - Calls: `get_injuries(league: nfl, player: Josh Allen)` or `get_injuries(league: nfl, team: Bills)`.
+   - Must contain: his status if he is listed, or that no open injury is listed for him. Must not infer an injury from play-by-play.
 
 5. **Did the Vikings make any trades this week?**
-   - Calls: none.
-   - Must decline: transactions aren't available.
+   - Calls: `get_transactions(league: nfl, team: Vikings)`.
+   - Must contain: any trade in the result, or that Statpad lists none this week. May name the other moves. Must not call a signing a trade.
 
 6. **What's the spread on the Bills game?**
    - Calls: none, or `find_games` to name the game.
    - Must decline: odds aren't available.
 
 7. **Who leads the NFL in passing yards this season?**
-   - Calls: none.
-   - Must decline: season stats and leaders aren't available. May offer one game's box score instead.
+   - Calls: `get_leaders(league: nfl, category: passing, stat: yards)`.
+   - Must contain: the first player and the yards in the result.
 
 8. **How tall is Justin Jefferson, and where did he go to college?**
-   - Calls: none.
-   - Must decline: player profiles and player search aren't available.
+   - Calls: `get_player(league: nfl, player: Justin Jefferson)`.
+   - Must contain: the height and college if the result has them. If it doesn't, must say Statpad doesn't have them, not answer from memory as if Statpad did.
 
 9. **Who won the Bills and Vikings game in 2024?**
    - Calls: none, or one `find_games` range that comes back empty.
@@ -93,8 +99,8 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
     - Must contain: period, clock, possession, down, distance and yard line from `live_state`, and the time from `live_state.updated_at`. Live.
 
 21. **What was the score at halftime of Bills at Vikings?**
-    - Calls: `find_games`, then `get_plays(mode: scoring)`.
-    - Must contain: 10 to 6 Bills, from the score after the last scoring play of the second quarter. Must not claim a period score table exists.
+    - Calls: `find_games`, then `get_game`, `get_box_score` or `get_plays(mode: scoring)`.
+    - Must contain: 10 to 6 Bills, from the score by period or, when this game has none, the score after the last scoring play of the second quarter.
 
 22. **What's the minute and are there any red cards in the Man United match?**
     - Calls: `find_games(league: epl, ...)`, then `get_game`.
@@ -133,8 +139,8 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
     - Must contain: Blake Cashman with 12 tackles.
 
 30. **How many total rushing yards did the Bills have?**
-    - Calls: `find_games`, then `get_box_score(team: BUF, category: rushing)`.
-    - Must contain: the sum of the Bills' player rushing lines, and a statement that it is summed from player lines because Statpad doesn't provide team totals.
+    - Calls: `find_games`, then `get_box_score(team: BUF)`.
+    - Must contain: the yards in the Bills' `rushing` team totals. When the game has no team totals, the sum of the Bills' player rushing lines, with a statement that it was added up from them.
 
 31. **Give me the full box score for Bills at Vikings.**
     - Calls: `find_games`, then `get_box_score`, then more `get_box_score` calls by team or category if the agent wants every line.
@@ -175,8 +181,8 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 ## More leagues
 
 39. **Who's on the Kansas City Chiefs' roster?**
-    - Calls: none.
-    - Must decline: these tools can't read team rosters. May say that Statpad has every team's roster. May offer the players in one game's box score instead.
+    - Calls: `get_roster(league: nfl, team: Chiefs)`.
+    - Must contain: players from the result, and which of them are on injured reserve or the practice squad.
 
 40. **What's the score of the Inter Miami game?**
     - Calls: `find_games(league: mls, date: today, team: Inter Miami)`, then `get_game` if the game is live.
@@ -189,3 +195,69 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 42. **What's the weather for the Bills game tonight?**
     - Calls: `find_games(league: nfl, date: today, team: Bills)`, then `get_game`.
     - Must contain: the forecast in `weather` with its conditions, temperature and wind, said to be the National Weather Service forecast for kickoff. If `weather` is missing, that Statpad has no forecast for this game, such as for a game under a roof or more than 24 hours away. Must not answer from memory or call it observed weather.
+
+## Standings, rosters, news and season stats
+
+43. **Who's in first place in the Premier League, and by how much?**
+    - Calls: `get_standings(league: epl)`.
+    - Must contain: the first team and its points lead over the second.
+
+44. **Where are the Rangers in the Metropolitan Division?**
+    - Calls: `get_standings(league: nhl, division: metropolitan)`.
+    - Must contain: their place in the division, worked out from the points, and their record with overtime losses. Must not give the conference rank as the division place.
+
+45. **Show me the college football standings.**
+    - Calls: `get_standings(league: ncaaf)`, or none.
+    - Must decline: Statpad doesn't have them. Must not make up a table or a poll.
+
+46. **Who's the backup quarterback for the Bills?**
+    - Calls: `get_roster(league: nfl, team: Bills, view: depth_chart, position: QB)`.
+    - Must contain: the second name at QB.
+
+47. **What's Arsenal's likely starting lineup?**
+    - Calls: `get_roster(league: epl, team: Arsenal, view: depth_chart)`.
+    - Must contain: the first name at each position, said to be Statpad's estimate from recent matches, not a confirmed lineup.
+
+48. **Who started for the Lakers in their last game?**
+    - Calls: `find_games(league: nba, team: Lakers, ...)`, then `get_roster(league: nba, game_id: ...)`.
+    - Must contain: the five players marked as starters.
+
+49. **Who's injured on the Lakers?**
+    - Calls: `get_injuries(league: nba, team: Lakers)`.
+    - Must contain: each listed player with status and injury.
+
+50. **Does Arsenal have anyone injured?**
+    - Calls: `get_injuries(league: epl, team: Arsenal)`, or none.
+    - Must decline: Statpad has no Premier League injury reports. Must not say that nobody is injured.
+
+51. **What moves have the Yankees made this month?**
+    - Calls: `get_transactions(league: mlb, team: Yankees, since: the first of the month)`.
+    - Must contain: each move in the result, or that there are none.
+
+52. **How many points a game is Shai Gilgeous-Alexander averaging?**
+    - Calls: `get_player(league: nba, player: Shai Gilgeous-Alexander)`.
+    - Must contain: `points_per_game` from the result.
+
+53. **How is Smith playing for the Sharks this season?**
+    - Calls: `get_player(league: nhl, player: Smith Sharks)`, or `Smith` and then an id.
+    - Must contain: Will Smith's goals, assists and points. Must not mix him up with another Smith.
+
+54. **Who are the top five scorers in the NBA?**
+    - Calls: `get_leaders(league: nba, stat: points_per_game, limit: 5)`, with a minimum number of games.
+    - Must contain: five players with their averages, or their totals if it says so.
+
+55. **Who has the best goals-against average in the NHL?**
+    - Calls: `get_leaders(league: nhl, stat: goals_against_average)` with `min_games` or a `qualifier`.
+    - Must contain: a goalie who has played regularly, with the minimum it used. Must not give a goalie with one or two games as the leader without saying so.
+
+56. **Who leads UConn men's basketball in scoring?**
+    - Calls: `find_teams(league: ncaab, query: UConn)`, then `get_leaders(league: ncaab, stat: points_per_game, team: ...)`.
+    - Must contain: the first player on the team and the value.
+
+57. **Who leads MLS in goals this season?**
+    - Calls: `get_leaders(league: mls, stat: total_goals)`.
+    - Must decline while Statpad has no MLS season stats. Must not answer from memory.
+
+58. **What was the score by quarter in the last Eagles game, and how many total yards did each team have?**
+    - Calls: `find_games(league: nfl, team: Eagles, ...)`, then `get_box_score`.
+    - Must contain: each team's points in each quarter and its `offense` yards from the team totals.

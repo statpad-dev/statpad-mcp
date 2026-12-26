@@ -1,9 +1,10 @@
-import type { BaseballSituation, Game, GameDetail, League, LiveState, Play, Team } from '@statpad/sdk';
+import type { BaseballSituation, Game, GameDetail, League, LiveState, Play } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
-import { type CallContext, REQUEST_BUDGET } from '../context.js';
+import { type CallContext, REQUEST_BUDGET, ToolInputError } from '../context.js';
 import { dropNulls } from '../output.js';
 import { TeamIndex, type TeamRef, teamRef } from '../teams.js';
+import { fold } from '../text.js';
 import { formatClock } from '../time.js';
 
 export interface Tool<I extends z.ZodObject = z.ZodObject, O extends z.ZodObject = z.ZodObject> {
@@ -25,6 +26,10 @@ export const leagueArg = z
   .describe('League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read.');
 
 export const gameIdArg = z.guid().describe('Game id, from find_games.');
+
+export const seasonArg = z.number().int().min(1900).max(2100).optional();
+
+export const seasonTypeArg = z.enum(['REG', 'PST']);
 
 export const teamRefSchema = z.object({ id: z.string(), alias: z.string(), name: z.string() });
 
@@ -120,10 +125,15 @@ export function hasRunners(state: LiveState | null | undefined): boolean {
   return Boolean(bases && (bases.on_first || bases.on_second || bases.on_third));
 }
 
-/** One page of the league's teams, up to 500, which covers every league Statpad serves. */
-export async function listTeams(ctx: CallContext, league: string): Promise<{ teams: Team[]; complete: boolean }> {
-  const { data } = await ctx.request((signal) => ctx.statpad.teams.listTeams({ path: { league }, query: { limit: 500 }, signal }));
-  return { teams: data.data, complete: data.next_cursor === null };
+/** The side of a game that team names, by id, abbreviation, name or whole words of the name that only one side has. */
+export function matchGameTeam(team: string, away: TeamRef, home: TeamRef): TeamRef {
+  const wanted = fold(team);
+  const exact = [away, home].find((side) => side.id === team || fold(side.alias) === wanted || fold(side.name) === wanted);
+  if (exact) return exact;
+  const partial = [away, home].filter((side) => ` ${fold(side.name)} `.includes(` ${wanted} `));
+  if (partial.length === 1) return partial[0]!;
+  if (partial.length === 2) throw new ToolInputError(`"${team}" matches both teams, ${away.alias} (${away.name}) and ${home.alias} (${home.name}). Pass one abbreviation.`);
+  throw new ToolInputError(`"${team}" isn't in this game. The teams are ${away.alias} (${away.name}) and ${home.alias} (${home.name}).`);
 }
 
 /** What periodLabel needs from a league. */

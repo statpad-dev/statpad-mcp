@@ -1,6 +1,6 @@
 # Contributing
 
-This repository is the Statpad MCP server, published to npm as `@statpad/mcp`. It wraps the TypeScript SDK, `@statpad/sdk`, in six read-only tools.
+This repository is the Statpad MCP server, published to npm as `@statpad/mcp`. It wraps the TypeScript SDK, `@statpad/sdk`, in twelve read-only tools.
 
 ## Development loop
 
@@ -38,6 +38,7 @@ npx @modelcontextprotocol/inspector -e STATPAD_API_KEY=sporty_... node dist/stdi
 ## Layout
 
 - `src/tools/` has one module per tool. Each declares its input and output schemas with zod and a `run` function that takes the arguments and a `CallContext`. Tools never touch a transport.
+- `src/coverage.ts` lists the leagues and which data each has. The instructions, tool descriptions and notes on empty results read it. `test/coverage.test.ts` checks it against the API spec inside `@statpad/sdk`, the README and the evals, and fails when the spec has a read with neither a tool nor a stated reason for none. So after an SDK upgrade, the tests say what to add.
 - `src/context.ts` creates one Statpad client per tool call, with one shared 10-second abort signal, the request counter that stops a fourth request, and the allowance read from the `RateLimit` headers.
 - `src/server.ts` registers the tools on an `McpServer` and turns results and errors into tool results. `src/errors.ts` writes the error messages the model reads.
 - `src/stdio.ts` is the `npx` entry point. It checks `STATPAD_API_KEY` and serves `createStatpadMcpServer` over stdio.
@@ -55,11 +56,11 @@ The tests connect a real MCP client to the server in memory, and a stubbed `fetc
 
 `npm run check:live` builds the server and runs it over stdio against the real API without a real key. It confirms that a malformed key stops the server at startup, and that a well-formed key Statpad never issued gets through initialize and tools/list. It then asks the API directly what it answers for that key, and checks that `list_leagues` maps the same answer. The API should answer 401, which maps to `unauthorized`. Any other answer passes with a warning, because the unauthorized path went untested. It needs the network, so CI doesn't run it.
 
-`npm run test:live` builds the server and runs it over stdio with a real key from `STATPAD_API_KEY`, twice: once with a legacy client and once with a client pinned to protocol 2026-07-28. Each time it calls all six tools on the last finished game it finds in the past 14 days, checks that every structured result matches its text, maps an unknown game to `not_found` and checks that the key never appears in tool output or server logs. The Live workflow runs it every day, on every push to `main` and on demand, with the key stored as the `STATPAD_API_KEY` secret in the repository's `live` environment.
+`npm run test:live` builds the server and runs it over stdio with a real key from `STATPAD_API_KEY`, twice: once with a legacy client and once with a client pinned to protocol 2026-07-28. Each time it calls the game tools on the last finished game it finds in the past 14 days, and the league tools on that game's league, checks that every structured result matches its text, maps an unknown game to `not_found` and checks that the key never appears in tool output or server logs. The Live workflow runs it every week and on demand, with the key stored as the `STATPAD_API_KEY` secret in the repository's `live` environment.
 
 ## Evals
 
-[evals/questions.md](evals/questions.md) holds 42 questions a person might ask an agent, each with the tool calls it should make and what a correct answer must contain or must decline. For some, such as standings and injuries, the right answer is "not available". The tests can't judge an answer, so run the evals by hand before a release that changes a tool, its description or the server instructions:
+[evals/questions.md](evals/questions.md) holds 58 questions a person might ask an agent, each with the tool calls it should make and what a correct answer must contain or must decline. For some, such as betting odds, or injuries in most soccer leagues, the right answer is "not available". The tests can't judge an answer, so run the evals by hand before a release that changes a tool, its description or the server instructions:
 
 1. Connect the built server to Claude Code or Claude Desktop with a real key, as shown above.
 2. Ask each question in a new conversation, on a day with live games for the live questions.

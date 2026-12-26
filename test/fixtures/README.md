@@ -23,6 +23,10 @@ Statpad publishes no basketball sample yet, so this game was read from Statpad's
 
 `leagues.json` is still the public sample, so `list_leagues` in the tests doesn't return nba, though the stub serves it.
 
+## Captured from production
+
+`league/` holds reads of the production API from December 26, 2026, for the tools that read a league instead of a game: standings, a roster, depth charts, injuries, transactions, a player search, a player with season stats, leaders and weeks. The longer lists are cut to a few rows. They hold public player and team data only. The Bills have the id they have in the Bills at Vikings sample.
+
 ## Built from the API spec
 
 Statpad publishes no samples of `listGames` or `listTeams`, so the stub builds those responses itself.

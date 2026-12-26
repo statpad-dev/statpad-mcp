@@ -165,7 +165,7 @@
   {
     "name": "find_games",
     "title": "Find games",
-    "description": "List one league's games, with ids, status, start time, teams and scores, and the period and clock of a game in progress. Pass exactly one of: date, a schedule day in tz as YYYY-MM-DD, today, yesterday or tomorrow; from and to, ISO 8601 datetimes at most 31 days apart; week, current or a week id, for a league that plays in weeks, nfl or ncaaf, where current turns to the coming week on the Tuesday after Monday night; or live: true, which reads yesterday and today in tz and keeps the games in progress, at halftime or delayed, so a game that runs past midnight still shows. team narrows the list to one team. Statpad lists every game the league has published with both teams known, through the end of its season.",
+    "description": "List one league's games, with ids, status, start time, teams and scores, and the period and clock of a game in progress. Pass exactly one of: date, a schedule day in tz as YYYY-MM-DD, today, yesterday or tomorrow; from and to, ISO 8601 datetimes at most 31 days apart; week, current or a week id, for a league that plays in weeks, nfl or ncaaf, where current turns to the coming week on the Tuesday after Monday night; week_number, such as 12, for the same leagues; or live: true, which reads yesterday and today in tz and keeps the games in progress, at halftime or delayed, so a game that runs past midnight still shows. team narrows the list to one team. Statpad lists every game the league has published with both teams known, through the end of its season.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -198,6 +198,12 @@
           "description": "current for the league's current week, or a week id. Only leagues that play in weeks, nfl and ncaaf, have them.",
           "type": "string",
           "pattern": "^(current|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+        },
+        "week_number": {
+          "description": "A regular-season week of the league's current season by number, such as 12. Only nfl and ncaaf. Costs one extra request.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
         },
         "team": {
           "description": "Only games this team plays: a team id from find_teams, or a name such as \"Bills\", which costs one extra request.",
@@ -251,6 +257,9 @@
         },
         "week_id": {
           "type": "string"
+        },
+        "week_number": {
+          "type": "number"
         },
         "team": {
           "type": "object",
@@ -377,7 +386,7 @@
   {
     "name": "get_game",
     "title": "Get a game",
-    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. phase says how to show the game: pregame, live, final, or off for one postponed, suspended or cancelled. started says whether play has begun, so it tells a game called off partway from one that never began; for a delayed or called-off game, false means no sign of play, not proof there was none. Also returns the teams, the venue, started_at and ended_at once play starts and ends, weather for a game at an outdoor US venue in the NFL, college football, MLB, MLS or the NWSL (the National Weather Service forecast for the hour of the scheduled start, set about 24 hours before and kept as it stood once the game starts, so it isn't observed weather), and seq, the game's change-stream position, which get_plays takes as after_seq. Score by period is left out until Statpad fills it.",
+    "description": "Get one game's status, score and live situation: period, clock, possession and the sport's details, such as down and distance in football, timeouts and fouls in basketball, the shootout score in hockey, the minute and red cards in soccer, or the count, outs and runners on base in baseball, where the period is the inning and period_half says top or bottom. live_state.updated_at says how fresh it is. phase says how to show the game: pregame, live, final, or off for one postponed, suspended or cancelled. started says whether play has begun, so it tells a game called off partway from one that never began; for a delayed or called-off game, false means no sign of play, not proof there was none. Also returns the teams, the venue, started_at and ended_at once play starts and ends, weather for a game at an outdoor US venue in the NFL, college football, MLB, MLS or the NWSL (the National Weather Service forecast for the hour of the scheduled start, set about 24 hours before and kept as it stood once the game starts, so it isn't observed weather), and seq, the game's change-stream position, which get_plays takes as after_seq. period_scores is the score by period, left out for a game that has none.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -745,7 +754,7 @@
   {
     "name": "get_box_score",
     "title": "Get a box score",
-    "description": "Get the player stat lines of one game, grouped by stat category, with player names and teams. Filter with team, an id or abbreviation; player, part of a name, ignoring accents; and category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, batting, pitching, skaters, goalies. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Statpad doesn't fill team totals or score by period yet. For a team total, add up that team's player lines for the category, and say the total is summed from player lines.",
+    "description": "Get one game's box score: score by period, team totals and player stat lines grouped by category. Filter with team, a name, abbreviation or id; player, part of a name, ignoring accents; and category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, batting, pitching, skaters, goalies. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Some games have no team totals or score by period, and a note says so.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -762,7 +771,7 @@
           "description": "Game id, from find_games."
         },
         "team": {
-          "description": "Only this team: its id or abbreviation, such as BUF.",
+          "description": "Only this team: its name, abbreviation or id, such as BUF.",
           "type": "string",
           "minLength": 1,
           "maxLength": 100
@@ -851,6 +860,71 @@
             }
           },
           "additionalProperties": false
+        },
+        "score_by_period": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "number"
+              },
+              "type": {
+                "description": "overtime or shootout.",
+                "type": "string"
+              },
+              "away": {
+                "type": "number"
+              },
+              "home": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "period"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "team_totals": {
+          "description": "By category, whose names differ from the player categories.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "team": {
+                "type": "string"
+              },
+              "stats": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "description": "A value Statpad defines as text."
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "team",
+              "stats"
+            ],
+            "additionalProperties": false
+          }
         },
         "lines": {
           "type": "number",
@@ -1364,6 +1438,1134 @@
     },
     "annotations": {
       "title": "Get plays",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_standings",
+    "title": "Get standings",
+    "description": "Get a league's current regular-season standings: rank, record and points or games behind. Statpad has them for nfl, nba, nhl, epl, laliga, bundesliga, seriea. nfl, nba and nhl come by conference, and conference and division narrow them. Conference rank isn't a playoff spot or a wild-card position.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read."
+        },
+        "conference": {
+          "description": "afc or nfc in nfl; eastern or western in nba and nhl.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "division": {
+          "description": "Such as afc-east, atlantic or metropolitan.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        }
+      },
+      "required": [
+        "league"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "season": {
+          "description": "The year the season starts.",
+          "type": "number"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "teams": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "rank": {
+                      "type": "number",
+                      "description": "Conference rank in nfl, nba and nhl, table position in soccer."
+                    },
+                    "team": {
+                      "type": "string"
+                    },
+                    "alias": {
+                      "type": "string"
+                    },
+                    "division": {
+                      "type": "string"
+                    },
+                    "played": {
+                      "type": "number"
+                    },
+                    "wins": {
+                      "type": "number"
+                    },
+                    "losses": {
+                      "type": "number"
+                    },
+                    "ties": {
+                      "type": "number"
+                    },
+                    "draws": {
+                      "type": "number"
+                    },
+                    "overtime_losses": {
+                      "type": "number"
+                    },
+                    "points": {
+                      "type": "number"
+                    },
+                    "win_percent": {
+                      "type": "number"
+                    },
+                    "division_games_behind": {
+                      "type": "number"
+                    },
+                    "goals_for": {
+                      "type": "number"
+                    },
+                    "goals_against": {
+                      "type": "number"
+                    },
+                    "goal_difference": {
+                      "type": "number"
+                    },
+                    "regulation_wins": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "rank",
+                    "team",
+                    "alias",
+                    "wins",
+                    "losses"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "name",
+              "teams"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "description": "True when the result was trimmed to fit the response size budget.",
+          "type": "boolean"
+        },
+        "hint": {
+          "description": "How to get what the trimmed result left out.",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "warning": {
+          "description": "Set when the account's request allowance is nearly used up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "league",
+        "groups"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get standings",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_roster",
+    "title": "Get a roster or depth chart",
+    "description": "Get the players on a team, a team's depth chart, or who dressed for a game. With team: the current roster, or an earlier day's with date. With team and view depth_chart: each position's players in order, which in soccer is the likely lineup. With game_id: both sides' players in that game, with starters where the league marks them. Every league has team rosters.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read."
+        },
+        "team": {
+          "description": "Team name, abbreviation or id. With game_id, only this side.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "game_id": {
+          "description": "A game id from find_games, for that game's roster.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "view": {
+          "default": "roster",
+          "description": "depth_chart needs team and no game_id.",
+          "type": "string",
+          "enum": [
+            "roster",
+            "depth_chart"
+          ]
+        },
+        "date": {
+          "description": "The team's roster as of this day, YYYY-MM-DD. Default today.",
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "position": {
+          "description": "Only this position, such as QB.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "offset": {
+          "default": 0,
+          "description": "Rows to skip: next_offset from the previous result.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "league"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "team": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "game_id": {
+          "type": "string"
+        },
+        "status": {
+          "description": "The game's status.",
+          "type": "string"
+        },
+        "away": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "alias",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "home": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "alias",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "date": {
+          "type": "string"
+        },
+        "count": {
+          "description": "How many players matched, before paging.",
+          "type": "number"
+        },
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "player": {
+                "type": "string"
+              },
+              "team": {
+                "type": "string"
+              },
+              "position": {
+                "type": "string"
+              },
+              "jersey": {
+                "type": "string"
+              },
+              "starter": {
+                "type": "boolean"
+              },
+              "status": {
+                "description": "Left out when active.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "player"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "derived": {
+          "description": "True for a depth chart Statpad worked out from recent games, not the team's own.",
+          "type": "boolean"
+        },
+        "as_of": {
+          "type": "string"
+        },
+        "depth_chart": {
+          "description": "Unit, then position, then its players in order, starter first.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "next_offset": {
+          "description": "Pass as offset for the next rows. Missing on the last page.",
+          "type": "number"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The game's change-stream position this result reflects. Pass it to get_plays as after_seq for what changed since."
+        },
+        "truncated": {
+          "description": "True when the result was trimmed to fit the response size budget.",
+          "type": "boolean"
+        },
+        "hint": {
+          "description": "How to get what the trimmed result left out.",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "warning": {
+          "description": "Set when the account's request allowance is nearly used up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "league"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get a roster or depth chart",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_injuries",
+    "title": "Get injuries",
+    "description": "List the open injuries of a league, a team or a player, with status, injury and expected return where known. Statpad has them for nfl, ncaaf, nba, ncaab, wnba, mlb, nhl, mls, nwsl. ncaaf and ncaab come from the availability reports teams publish before games, which don't name the injury and don't cover every team.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read."
+        },
+        "team": {
+          "description": "Only this team: name, abbreviation or id.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "player": {
+          "description": "Only players whose name contains this.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "description": "Only this status, such as out, questionable, doubtful, day_to_day or injured_reserve.",
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "offset": {
+          "default": 0,
+          "description": "Rows to skip: next_offset from the previous result.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "league"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "team": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "count": {
+          "type": "number",
+          "description": "How many injuries matched, before paging."
+        },
+        "by_status": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "injuries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "player": {
+                "type": "string"
+              },
+              "position": {
+                "type": "string"
+              },
+              "team": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "injury": {
+                "type": "string"
+              },
+              "practice": {
+                "type": "string"
+              },
+              "comment": {
+                "type": "string"
+              },
+              "estimated_return": {
+                "type": "string"
+              },
+              "reported_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "player"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_offset": {
+          "description": "Pass as offset for the next rows. Missing on the last page.",
+          "type": "number"
+        },
+        "truncated": {
+          "description": "True when the result was trimmed to fit the response size budget.",
+          "type": "boolean"
+        },
+        "hint": {
+          "description": "How to get what the trimmed result left out.",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "warning": {
+          "description": "Set when the account's request allowance is nearly used up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "league",
+        "count",
+        "injuries"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get injuries",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_transactions",
+    "title": "Get transactions",
+    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read."
+        },
+        "since": {
+          "description": "YYYY-MM-DD or an ISO 8601 datetime. Default 7 days ago.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          ]
+        },
+        "team": {
+          "description": "Only moves to or from this team: name, abbreviation or id.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "player": {
+          "description": "Only moves that name this player.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "offset": {
+          "default": 0,
+          "description": "Rows to skip: next_offset from the previous result.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "league"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "since": {
+          "type": "string"
+        },
+        "team": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "count": {
+          "type": "number",
+          "description": "How many moves matched, before paging."
+        },
+        "transactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "player": {
+                "description": "Set when the description doesn't name the player.",
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "date",
+              "type",
+              "description"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_offset": {
+          "description": "Pass as offset for the next rows. Missing on the last page.",
+          "type": "number"
+        },
+        "truncated": {
+          "description": "True when the result was trimmed to fit the response size budget.",
+          "type": "boolean"
+        },
+        "hint": {
+          "description": "How to get what the trimmed result left out.",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "warning": {
+          "description": "Set when the account's request allowance is nearly used up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "league",
+        "since",
+        "count",
+        "transactions"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get transactions",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_player",
+    "title": "Get a player",
+    "description": "Search a league's players by name, and get a player's team, position, profile and season stats. player is a name, part of one, a nickname, or an id. Add a team, position or jersey number to tell players apart, such as Allen BUF or Smith Eagles WR. When the name could mean several players, the result has matches instead: call again with an id. Stats are season totals and averages, one line per category. For one game's stats use get_box_score, and for rankings get_leaders.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read."
+        },
+        "player": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Such as mahomes, Allen BUF, SGA or a player id."
+        },
+        "season": {
+          "description": "Only stats of the season that starts this year. Default every season Statpad has.",
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2100
+        },
+        "season_type": {
+          "description": "Only REG, the regular season, or PST, the postseason.",
+          "type": "string",
+          "enum": [
+            "REG",
+            "PST"
+          ]
+        }
+      },
+      "required": [
+        "league",
+        "player"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "player": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "position": {
+              "type": "string"
+            },
+            "team": {
+              "type": "string"
+            },
+            "birth_date": {
+              "type": "string"
+            },
+            "birth_place": {
+              "type": "string"
+            },
+            "height_in": {
+              "type": "number"
+            },
+            "weight_lb": {
+              "type": "number"
+            },
+            "bats": {
+              "type": "string"
+            },
+            "throws": {
+              "type": "string"
+            },
+            "college": {
+              "type": "string"
+            },
+            "rookie_year": {
+              "type": "number"
+            },
+            "draft": {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "type": "number"
+                },
+                "round": {
+                  "type": "number"
+                },
+                "pick": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "season_stats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "season": {
+                "type": "number",
+                "description": "The year the season starts."
+              },
+              "season_type": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "team": {
+                "description": "Set when the line covers one team instead of the whole season.",
+                "type": "string"
+              },
+              "games": {
+                "type": "number"
+              },
+              "stats": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "description": "A value Statpad defines as text."
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "season",
+              "season_type",
+              "category",
+              "games",
+              "stats"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "matches": {
+          "description": "Players the name may mean, when it is not clear which one.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "position": {
+                "type": "string"
+              },
+              "team": {
+                "type": "string"
+              },
+              "match": {
+                "description": "exact, nickname, partial, or suggestion for a name that is only similar.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "other_matches": {
+          "description": "Others with a similar name. Check that player is who the user means.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "position": {
+                "type": "string"
+              },
+              "team": {
+                "type": "string"
+              },
+              "match": {
+                "description": "exact, nickname, partial, or suggestion for a name that is only similar.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "description": "True when the result was trimmed to fit the response size budget.",
+          "type": "boolean"
+        },
+        "hint": {
+          "description": "How to get what the trimmed result left out.",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "warning": {
+          "description": "Set when the account's request allowance is nearly used up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "league"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get a player",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_leaders",
+    "title": "Get season leaders",
+    "description": "Rank a league's players, or one team's, by a season stat. Common stats by category: football passing, rushing and receiving: yards, touchdowns; defensive: tackles, sacks; interceptions: interceptions; scoring: points, touchdowns. basketball: points_per_game, rebounds_per_game, assists_per_game, three_point_pct. baseball batting: avg, home_runs, rbi, ops; pitching: era, wins, strikeouts. hockey skaters: points, goals, assists; goalies: wins, save_pct, goals_against_average. soccer: total_goals, goal_assists, clean_sheet. An unknown stat returns the list of codes. era, whip and goals_against_average rank from the lowest.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$",
+          "description": "League alias, such as nfl, ncaaf, nba, ncaab or epl. list_leagues returns the leagues this key can read."
+        },
+        "stat": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Stat code, such as yards, points_per_game or total_goals."
+        },
+        "category": {
+          "description": "Stat category, such as passing. Needed when the stat is in several.",
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "team": {
+          "description": "Only players on this team's current roster: name, abbreviation or id. In ncaab, an id from find_teams.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "season": {
+          "description": "The year the season starts. Default the current season.",
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2100
+        },
+        "season_type": {
+          "default": "REG",
+          "description": "REG, the regular season, or PST, the postseason. ncaaf keeps bowls and playoffs in REG.",
+          "type": "string",
+          "enum": [
+            "REG",
+            "PST"
+          ]
+        },
+        "min_games": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "qualifier": {
+          "description": "A second stat in the category that a player needs qualifier_min of, such as att, shots_against or three_points_att.",
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "qualifier_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "desc",
+            "asc"
+          ]
+        },
+        "limit": {
+          "default": 10,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "default": 0,
+          "description": "Rows to skip: next_offset from the previous result.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "league",
+        "stat"
+      ]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "league": {
+          "type": "string"
+        },
+        "season": {
+          "type": "number"
+        },
+        "season_type": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "stat": {
+          "type": "string"
+        },
+        "order": {
+          "type": "string"
+        },
+        "team": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "leaders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rank": {
+                "type": "number",
+                "description": "Rank in the league."
+              },
+              "player": {
+                "type": "string"
+              },
+              "position": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "rank",
+              "player",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_offset": {
+          "description": "Pass as offset for the next rows. Missing on the last page.",
+          "type": "number"
+        },
+        "truncated": {
+          "description": "True when the result was trimmed to fit the response size budget.",
+          "type": "boolean"
+        },
+        "hint": {
+          "description": "How to get what the trimmed result left out.",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "warning": {
+          "description": "Set when the account's request allowance is nearly used up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "league",
+        "season",
+        "season_type",
+        "category",
+        "stat",
+        "order",
+        "leaders"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Get season leaders",
       "readOnlyHint": true,
       "destructiveHint": false,
       "openWorldHint": true

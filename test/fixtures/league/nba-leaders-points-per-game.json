@@ -1,0 +1,122 @@
+{
+  "data": [
+    {
+      "player_id": "01a1cdbc-74e9-7023-ba22-65a87ab057ff",
+      "value": 36
+    },
+    {
+      "player_id": "01a26345-967d-745b-b84d-977c22fc1d37",
+      "value": 33.25
+    },
+    {
+      "player_id": "01a1cdbb-c2bf-7270-82d8-ff28da121953",
+      "value": 31.621
+    },
+    {
+      "player_id": "01a1cdbd-c02e-7c61-ac44-9482adeec4d1",
+      "value": 30.483
+    },
+    {
+      "player_id": "01a1cdbb-c323-7f22-ae49-df626926e20a",
+      "value": 29.059
+    }
+  ],
+  "next_cursor": "eyJrIjoibGVhZGVycyIsImYiOiJpTURGV3NaZ3o4aUgiLCJ2Ijp7InYiOjI5LjA1OSwicCI6IjAxYTFjZGJiLWMzMjMtN2YyMi1hZTQ5LWRmNjI2OTI2ZTIwYSJ9fQ",
+  "players": [
+    {
+      "abbr_name": null,
+      "bats": null,
+      "birth_date": null,
+      "birth_place": null,
+      "college": null,
+      "draft": null,
+      "first_name": "Victor",
+      "full_name": "Victor Wembanyama",
+      "height_in": null,
+      "id": "01a1cdbb-c2bf-7270-82d8-ff28da121953",
+      "last_name": "Wembanyama",
+      "primary_position": "F",
+      "rookie_year": null,
+      "throws": null,
+      "updated_at": "2026-12-11T04:03:54.589368Z",
+      "version": 2,
+      "weight_lb": null
+    },
+    {
+      "abbr_name": null,
+      "bats": null,
+      "birth_date": null,
+      "birth_place": null,
+      "college": null,
+      "draft": null,
+      "first_name": "Stephen",
+      "full_name": "Stephen Curry",
+      "height_in": null,
+      "id": "01a1cdbb-c323-7f22-ae49-df626926e20a",
+      "last_name": "Curry",
+      "primary_position": "G",
+      "rookie_year": null,
+      "throws": null,
+      "updated_at": "2026-12-12T09:33:09.684139Z",
+      "version": 2,
+      "weight_lb": null
+    },
+    {
+      "abbr_name": null,
+      "bats": null,
+      "birth_date": null,
+      "birth_place": null,
+      "college": null,
+      "draft": null,
+      "first_name": "Luka",
+      "full_name": "Luka Doncic",
+      "height_in": null,
+      "id": "01a1cdbc-74e9-7023-ba22-65a87ab057ff",
+      "last_name": "Doncic",
+      "primary_position": "G",
+      "rookie_year": null,
+      "throws": null,
+      "updated_at": "2026-12-11T04:03:54.589368Z",
+      "version": 2,
+      "weight_lb": null
+    },
+    {
+      "abbr_name": null,
+      "bats": null,
+      "birth_date": null,
+      "birth_place": null,
+      "college": null,
+      "draft": null,
+      "first_name": "Shai",
+      "full_name": "Shai Gilgeous-Alexander",
+      "height_in": null,
+      "id": "01a1cdbd-c02e-7c61-ac44-9482adeec4d1",
+      "last_name": "Gilgeous-Alexander",
+      "primary_position": "G",
+      "rookie_year": null,
+      "throws": null,
+      "updated_at": "2026-12-12T09:32:40.789484Z",
+      "version": 2,
+      "weight_lb": null
+    },
+    {
+      "abbr_name": null,
+      "bats": null,
+      "birth_date": null,
+      "birth_place": null,
+      "college": null,
+      "draft": null,
+      "first_name": "Anthony",
+      "full_name": "Anthony Edwards",
+      "height_in": null,
+      "id": "01a26345-967d-745b-b84d-977c22fc1d37",
+      "last_name": "Edwards",
+      "primary_position": "G",
+      "rookie_year": null,
+      "throws": null,
+      "updated_at": "2026-12-11T04:03:54.589368Z",
+      "version": 1,
+      "weight_lb": null
+    }
+  ]
+}

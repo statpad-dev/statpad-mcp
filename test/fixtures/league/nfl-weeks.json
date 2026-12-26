@@ -1,0 +1,158 @@
+{
+  "current_week_id": "01a1cd8f-de7d-7564-abef-2d36c3bcf741",
+  "data": [
+    {
+      "ends_on": null,
+      "id": "01a1c389-7886-72c4-9617-127b151b5b80",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 9,
+      "starts_on": null,
+      "title": "Week 9"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8e-7285-74d8-8ea9-f2dec2dece53",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 10,
+      "starts_on": null,
+      "title": "Week 10"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8e-b11f-7b08-9e26-e83b245f1d14",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 11,
+      "starts_on": null,
+      "title": "Week 11"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8e-e634-7f5c-9920-783d5a25d109",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 12,
+      "starts_on": null,
+      "title": "Week 12"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8f-2852-79e9-a274-e9aa51b9ce36",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 13,
+      "starts_on": null,
+      "title": "Week 13"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8f-64bd-7769-9a44-3fc37190d9fb",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 14,
+      "starts_on": null,
+      "title": "Week 14"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8f-a22a-77ee-ab2b-2c93695df946",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 15,
+      "starts_on": null,
+      "title": "Week 15"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd8f-de7d-7564-abef-2d36c3bcf741",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 16,
+      "starts_on": null,
+      "title": "Week 16"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd90-19da-769d-9ce3-5da189bff81b",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 17,
+      "starts_on": null,
+      "title": "Week 17"
+    },
+    {
+      "ends_on": null,
+      "id": "01a1cd90-7045-79f9-8840-6d16db96031d",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "sequence": 18,
+      "starts_on": null,
+      "title": "Week 18"
+    }
+  ],
+  "schedules": [
+    {
+      "first_game_at": "2026-11-10T01:15:00Z",
+      "games": 1,
+      "last_game_at": "2026-11-10T01:15:00Z",
+      "week_id": "01a1c389-7886-72c4-9617-127b151b5b80"
+    },
+    {
+      "first_game_at": "2026-11-13T01:15:00Z",
+      "games": 14,
+      "last_game_at": "2026-11-17T01:15:00Z",
+      "week_id": "01a1cd8e-7285-74d8-8ea9-f2dec2dece53"
+    },
+    {
+      "first_game_at": "2026-11-20T01:15:00Z",
+      "games": 13,
+      "last_game_at": "2026-11-24T01:15:00Z",
+      "week_id": "01a1cd8e-b11f-7b08-9e26-e83b245f1d14"
+    },
+    {
+      "first_game_at": "2026-11-26T01:00:00Z",
+      "games": 16,
+      "last_game_at": "2026-12-01T01:15:00Z",
+      "week_id": "01a1cd8e-e634-7f5c-9920-783d5a25d109"
+    },
+    {
+      "first_game_at": "2026-12-04T01:15:00Z",
+      "games": 14,
+      "last_game_at": "2026-12-08T01:15:00Z",
+      "week_id": "01a1cd8f-2852-79e9-a274-e9aa51b9ce36"
+    },
+    {
+      "first_game_at": "2026-12-11T01:15:00Z",
+      "games": 15,
+      "last_game_at": "2026-12-15T01:15:00Z",
+      "week_id": "01a1cd8f-64bd-7769-9a44-3fc37190d9fb"
+    },
+    {
+      "first_game_at": "2026-12-18T01:15:00Z",
+      "games": 16,
+      "last_game_at": "2026-12-22T01:15:00Z",
+      "week_id": "01a1cd8f-a22a-77ee-ab2b-2c93695df946"
+    },
+    {
+      "first_game_at": "2026-12-25T01:15:00Z",
+      "games": 16,
+      "last_game_at": "2026-12-29T01:15:00Z",
+      "week_id": "01a1cd8f-de7d-7564-abef-2d36c3bcf741"
+    },
+    {
+      "first_game_at": "2027-01-01T01:15:00Z",
+      "games": 16,
+      "last_game_at": "2027-01-05T01:15:00Z",
+      "week_id": "01a1cd90-19da-769d-9ce3-5da189bff81b"
+    },
+    {
+      "first_game_at": "2027-01-10T05:00:00Z",
+      "games": 16,
+      "last_game_at": "2027-01-10T05:00:00Z",
+      "week_id": "01a1cd90-7045-79f9-8840-6d16db96031d"
+    }
+  ],
+  "seasons": [
+    {
+      "ends_on": null,
+      "id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "league": "nfl",
+      "name": "2026 REG",
+      "starts_on": null,
+      "type": "REG",
+      "year": 2026
+    }
+  ]
+}

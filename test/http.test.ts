@@ -46,7 +46,20 @@ describe('remote entry over Streamable HTTP', () => {
       const { stub, logs, handler } = serve();
       const client = await connect(handler, TEST_KEY, era);
       const { tools } = await client.listTools();
-      expect(tools.map((tool) => tool.name).sort()).toEqual(['find_games', 'find_teams', 'get_box_score', 'get_game', 'get_plays', 'list_leagues']);
+      expect(tools.map((tool) => tool.name).sort()).toEqual([
+        'find_games',
+        'find_teams',
+        'get_box_score',
+        'get_game',
+        'get_injuries',
+        'get_leaders',
+        'get_player',
+        'get_plays',
+        'get_roster',
+        'get_standings',
+        'get_transactions',
+        'list_leagues',
+      ]);
 
       const result = await client.callTool({ name: 'list_leagues', arguments: {} });
       expect(result.isError).toBeFalsy();

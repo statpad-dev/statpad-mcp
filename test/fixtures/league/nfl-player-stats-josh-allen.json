@@ -1,0 +1,113 @@
+{
+  "data": [
+    {
+      "category": "defensive",
+      "games": 15,
+      "player_id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "season_type": "REG",
+      "season_year": 2026,
+      "stats": {
+        "sacks": 0,
+        "tackles": 1,
+        "sack_yards": 0,
+        "solo_tackles": 1,
+        "assist_tackles": 0,
+        "forced_fumbles": 0,
+        "passes_defended": 0,
+        "tackles_for_loss": 0,
+        "fumble_touchdowns": 0,
+        "fumbles_recovered": 2
+      },
+      "team_id": null
+    },
+    {
+      "category": "passing",
+      "games": 15,
+      "player_id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "season_type": "REG",
+      "season_year": 2026,
+      "stats": {
+        "att": 455,
+        "sacks": 30,
+        "yards": 3668,
+        "rating": 96.296,
+        "longest": 61,
+        "touchdowns": 27,
+        "completions": 293,
+        "interceptions": 14,
+        "completion_pct": 64.396,
+        "yards_per_game": 244.533,
+        "sack_yards_lost": 190,
+        "yards_per_attempt": 8.062
+      },
+      "team_id": null
+    },
+    {
+      "category": "receiving",
+      "games": 15,
+      "player_id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "season_type": "REG",
+      "season_year": 2026,
+      "stats": {
+        "yards": 1,
+        "fumbles": 0,
+        "longest": 1,
+        "targets": 1,
+        "big_plays": 0,
+        "receptions": 1,
+        "touchdowns": 0,
+        "first_downs": 0,
+        "fumbles_lost": 0,
+        "yards_per_game": 0.067,
+        "yards_after_catch": 1,
+        "yards_per_reception": 1
+      },
+      "team_id": null
+    },
+    {
+      "category": "rushing",
+      "games": 15,
+      "player_id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "season_type": "REG",
+      "season_year": 2026,
+      "stats": {
+        "att": 102,
+        "yards": 524,
+        "fumbles": 0,
+        "longest": 22,
+        "big_plays": 5,
+        "touchdowns": 12,
+        "first_downs": 47,
+        "fumbles_lost": 0,
+        "yards_per_game": 34.933,
+        "yards_per_attempt": 5.137
+      },
+      "team_id": null
+    },
+    {
+      "category": "scoring",
+      "games": 15,
+      "player_id": "01a1c389-78ea-7b5e-82da-f419f9b32731",
+      "season_id": "01a1c389-7874-78dc-9a53-92bee16903b9",
+      "season_type": "REG",
+      "season_year": 2026,
+      "stats": {
+        "points": 74,
+        "touchdowns": 12,
+        "field_goals": 0,
+        "extra_points": 0,
+        "points_per_game": 4.933,
+        "return_touchdowns": 0,
+        "rushing_touchdowns": 12,
+        "receiving_touchdowns": 0,
+        "two_point_conversions": 1
+      },
+      "team_id": null
+    }
+  ],
+  "next_cursor": null
+}
