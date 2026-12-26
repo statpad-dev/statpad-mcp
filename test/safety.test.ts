@@ -39,9 +39,21 @@ const DEFAULT_CALLS: [string, Record<string, unknown>][] = [
   ['get_plays', { league: 'nba', game_id: NBA_GAME }],
   ['get_plays', { league: 'nba', game_id: NBA_GAME, mode: 'scoring' }],
   ['get_plays', { league: 'nba', game_id: NBA_GAME, mode: 'drives' }],
+  ['find_games', { league: 'nfl', week_number: 10, team: 'Bills' }],
+  ['get_standings', { league: 'nfl' }],
+  ['get_standings', { league: 'nhl' }],
+  ['get_standings', { league: 'epl' }],
+  ['get_roster', { league: 'nfl', team: 'Bills' }],
+  ['get_roster', { league: 'nfl', team: 'Bills', view: 'depth_chart' }],
+  ['get_injuries', { league: 'nfl' }],
+  ['get_transactions', { league: 'nba' }],
+  ['get_player', { league: 'nfl', player: 'Josh Allen' }],
+  ['get_leaders', { league: 'nba', stat: 'points_per_game' }],
 ];
 
 const LARGE_CALLS: [string, Record<string, unknown>][] = [
+  ['get_roster', { league: 'nfl', game_id: NFL_GAME }],
+  ['get_roster', { league: 'nba', game_id: NBA_GAME }],
   ['get_box_score', { league: 'nfl', game_id: NFL_GAME, team: 'MIN' }],
   ['get_box_score', { league: 'nfl', game_id: NFL_GAME, category: 'defensive' }],
   ['get_box_score', { league: 'nba', game_id: NBA_GAME, category: 'basketball' }],
@@ -77,7 +89,7 @@ describe('the API key', () => {
     const result = await (await open()).call('list_leagues');
     const request = result.requests[0]!;
     expect(request.headers.get('Authorization')).toBe(`Bearer ${TEST_KEY}`);
-    expect(request.headers.get('User-Agent')).toBe('statpad-mcp/0.1.7 (stdio)');
+    expect(request.headers.get('User-Agent')).toBe('statpad-mcp/0.2.0 (stdio)');
     expect(request.url).not.toContain(TEST_KEY);
   });
 

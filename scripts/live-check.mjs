@@ -53,7 +53,7 @@ console.log(`   initialize: ${info?.name} ${info?.version}, protocol era ${clien
 
 const { tools } = await client.listTools();
 console.log(`   tools/list: ${tools.map((tool) => tool.name).join(', ')}`);
-if (tools.length !== 6) fail(`expected 6 tools, got ${tools.length}`);
+if (tools.length !== 12) fail(`expected 12 tools, got ${tools.length}`);
 
 const result = await client.callTool({ name: 'list_leagues', arguments: {} });
 const text = result.content?.[0]?.text ?? '';

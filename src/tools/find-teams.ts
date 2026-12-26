@@ -2,7 +2,8 @@ import * as z from 'zod/v4';
 
 import { fitCount, TARGET_TOKENS } from '../output.js';
 import { rankTeams } from '../teams.js';
-import { defineTool, leagueArg, listTeams, outputSchema } from './common.js';
+import { defineTool, leagueArg, outputSchema } from './common.js';
+import { listTeams } from './lookup.js';
 
 const teamRow = z.object({ id: z.string(), alias: z.string(), market: z.string(), name: z.string() });
 
@@ -33,7 +34,7 @@ export const findTeams = defineTool({
     if (query && matched.length === 0) {
       return { ...result, hint: 'No team matched. Try the city or the nickname alone, or omit query to list every team.' };
     }
-    if (!complete) return { ...result, note: 'The league has more than 500 teams, and only the first 500 were searched.' };
+    if (!complete) return { ...result, note: `The league has more than ${teams.length} teams, and only the first ${teams.length} were searched.` };
     return result;
   },
 });

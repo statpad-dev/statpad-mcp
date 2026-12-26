@@ -1,15 +1,15 @@
-import type { Game, GameList, ListGamesData, LiveState, Team } from '@statpad/sdk';
+import type { Game, GameList, ListGamesData, LiveState } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
 import { type CallContext, ToolInputError } from '../context.js';
 import { fitCount, TARGET_TOKENS } from '../output.js';
-import { displayName, isExactMatch, rankTeams, TeamIndex, type TeamRef, teamRef } from '../teams.js';
+import { displayName, TeamIndex, teamRef } from '../teams.js';
 import { DEFAULT_TIME_ZONE, formatClock, isTimeZone, localParts, resolveDate } from '../time.js';
-import { defineTool, leagueArg, listTeams, outputSchema, type PeriodRules, periodLabel, periodRules, phaseView, teamRefSchema } from './common.js';
+import { defineTool, leagueArg, outputSchema, type PeriodRules, periodLabel, periodRules, phaseView, teamRefSchema } from './common.js';
+import { resolveTeam } from './lookup.js';
 
 const MAX_RANGE_DAYS = 31;
 const LIVE_STATUSES = new Set<Game['status']>(['inprogress', 'halftime', 'delayed']);
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const WEEK = /^(current|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const datetime = z.string().regex(DATETIME, 'Use an ISO 8601 datetime with a zone, such as 2026-11-08T00:00:00Z.');
@@ -53,6 +53,13 @@ const input = z
       .regex(WEEK, 'Use current or a week id.')
       .optional()
       .describe("current for the league's current week, or a week id. Only leagues that play in weeks, nfl and ncaaf, have them."),
+    week_number: z
+      .number()
+      .int()
+      .min(0)
+      .max(30)
+      .optional()
+      .describe("A regular-season week of the league's current season by number, such as 12. Only nfl and ncaaf. Costs one extra request."),
     team: z
       .string()
       .min(1)
@@ -65,11 +72,11 @@ const input = z
       .describe('IANA time zone for date, today, yesterday and tomorrow, and for local_time. Default America/New_York.'),
   })
   .superRefine((args, issues) => {
-    const modes = [args.date !== undefined, args.from !== undefined || args.to !== undefined, args.live === true, args.week !== undefined].filter(
+    const modes = [args.date !== undefined, args.from !== undefined || args.to !== undefined, args.live === true, args.week !== undefined, args.week_number !== undefined].filter(
       Boolean,
     ).length;
     if (modes !== 1) {
-      issues.addIssue({ code: 'custom', message: 'Pass exactly one of date, from and to together, week, or live: true.' });
+      issues.addIssue({ code: 'custom', message: 'Pass exactly one of date, from and to together, week, week_number, or live: true.' });
     }
     if ((args.from === undefined) !== (args.to === undefined)) {
       issues.addIssue({ code: 'custom', path: ['to'], message: 'from and to go together.' });
@@ -100,7 +107,7 @@ export const findGames = defineTool({
   name: 'find_games',
   title: 'Find games',
   description:
-    'List one league\'s games, with ids, status, start time, teams and scores, and the period and clock of a game in progress. Pass exactly one of: date, a schedule day in tz as YYYY-MM-DD, today, yesterday or tomorrow; from and to, ISO 8601 datetimes at most 31 days apart; week, current or a week id, for a league that plays in weeks, nfl or ncaaf, where current turns to the coming week on the Tuesday after Monday night; or live: true, which reads yesterday and today in tz and keeps the games in progress, at halftime or delayed, so a game that runs past midnight still shows. team narrows the list to one team. Statpad lists every game the league has published with both teams known, through the end of its season.',
+    'List one league\'s games, with ids, status, start time, teams and scores, and the period and clock of a game in progress. Pass exactly one of: date, a schedule day in tz as YYYY-MM-DD, today, yesterday or tomorrow; from and to, ISO 8601 datetimes at most 31 days apart; week, current or a week id, for a league that plays in weeks, nfl or ncaaf, where current turns to the coming week on the Tuesday after Monday night; week_number, such as 12, for the same leagues; or live: true, which reads yesterday and today in tz and keeps the games in progress, at halftime or delayed, so a game that runs past midnight still shows. team narrows the list to one team. Statpad lists every game the league has published with both teams known, through the end of its season.',
   input,
   output: outputSchema({
     league: z.string(),
@@ -112,13 +119,14 @@ export const findGames = defineTool({
     live: z.boolean().optional(),
     week: z.literal('current').optional(),
     week_id: z.string().optional(),
+    week_number: z.number().optional(),
     team: teamRefSchema.partial({ alias: true, name: true }).optional(),
     count: z.number().describe('How many games matched, before any trimming.'),
     games: z.array(gameRow),
   }),
   async run(args, ctx) {
     const { league, tz } = args;
-    const team = args.team === undefined ? undefined : await resolveTeam(ctx, league, args.team);
+    const team = args.team === undefined ? undefined : await resolveTeam(ctx, league, args.team, args.live || args.week_number !== undefined ? 2 : 1);
     const query = { tz, limit: 500, ...(team ? { team_id: team.id } : {}) };
     const now = ctx.now();
     const listGames = (mode: Mode) =>
@@ -129,7 +137,7 @@ export const findGames = defineTool({
         .then((r) => r.data as GamePage);
 
     let pages: GamePage[];
-    let echo: { date?: string; dates?: string[]; from?: string; to?: string; live?: boolean; week?: 'current'; week_id?: string };
+    let echo: { date?: string; dates?: string[]; from?: string; to?: string; live?: boolean; week?: 'current'; week_id?: string; week_number?: number };
     let upcoming: boolean;
     if (args.live) {
       const dates = [resolveDate('yesterday', now, tz), resolveDate('today', now, tz)];
@@ -146,6 +154,11 @@ export const findGames = defineTool({
       pages = [await listGames(mode)];
       echo = mode;
       upcoming = 'week' in mode;
+    } else if (args.week_number !== undefined) {
+      const week_id = await weekId(ctx, league, args.week_number);
+      pages = [await listGames({ week_id })];
+      echo = { week_number: args.week_number, week_id };
+      upcoming = false;
     } else {
       const range = { from: args.from!, to: args.to! };
       pages = [await listGames(range)];
@@ -194,6 +207,18 @@ export const findGames = defineTool({
   },
 });
 
+async function weekId(ctx: CallContext, league: string, number: number): Promise<string> {
+  const { data } = await ctx.request((signal) => ctx.statpad.games.listWeeks({ path: { league }, query: { season_type: 'REG' }, signal }));
+  const week = data.data.find((entry) => entry.sequence === number);
+  if (week) return week.id;
+  const numbers = data.data.map((entry) => entry.sequence);
+  throw new ToolInputError(
+    numbers.length > 0
+      ? `Statpad has no regular-season week ${number} in ${league} this season. It has weeks ${Math.min(...numbers)} to ${Math.max(...numbers)}. For a playoff game, pass a date.`
+      : `Statpad has no regular-season weeks in ${league} yet.`,
+  );
+}
+
 function gameView(
   game: ListedGame,
   teams: TeamIndex,
@@ -224,18 +249,3 @@ function teamName(market: string | undefined, name: string | undefined): string 
   return name ? displayName({ market: market ?? '', name }) : undefined;
 }
 
-/** A team id passes through. A name is looked up with one listTeams request. */
-async function resolveTeam(ctx: CallContext, league: string, team: string): Promise<{ id: string } & Partial<TeamRef>> {
-  if (GUID.test(team)) return { id: team };
-  const { teams } = await listTeams(ctx, league);
-  const matches = rankTeams(teams, team);
-  const exact = matches.filter((candidate) => isExactMatch(candidate, team));
-  const chosen: Team | undefined = exact.length === 1 ? exact[0] : matches.length === 1 ? matches[0] : undefined;
-  if (chosen) return teamRef(chosen);
-  if (matches.length === 0) {
-    throw new ToolInputError(`No team in ${league} matches "${team}". Call find_teams to see the league's teams.`);
-  }
-  throw new ToolInputError(`"${team}" matches more than one team in ${league}. Pass one of these ids as team.`, {
-    candidates: matches.slice(0, 10).map(teamRef),
-  });
-}

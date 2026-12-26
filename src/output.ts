@@ -27,6 +27,11 @@ export function estimateTokens(value: unknown): number {
   return Math.ceil(serialize(value).length / 4);
 }
 
+/** Free text from Statpad, cut with an ellipsis where it is far longer than any it sends today. */
+export function clip(text: string, max = 1000): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
 /** Room kept free for the truncated, hint, note and warning fields added after trimming. */
 export const ENVELOPE_TOKENS = 150;
 

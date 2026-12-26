@@ -4,6 +4,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { Logger } from '../../src/log.js';
 import { estimateTokens } from '../../src/output.js';
 import { createStatpadMcpServer } from '../../src/server.js';
+import { forgetTeams } from '../../src/tools/lookup.js';
 import { createStub, type Stub, type StubOptions, TEST_KEY } from './stub.js';
 
 export interface Harness {
@@ -37,6 +38,7 @@ export interface HarnessOptions extends StubOptions {
  * era uses InMemoryTransport's linked pair, which speaks the 2025 initialize handshake.
  */
 export async function connect(options: HarnessOptions = {}): Promise<Harness> {
+  forgetTeams();
   const stub = createStub(options);
   const logs: string[] = [];
   const logger: Logger = (level, message, fields) => logs.push(JSON.stringify({ level, message, ...fields }));

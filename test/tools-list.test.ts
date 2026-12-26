@@ -21,7 +21,20 @@ describe('tools/list', () => {
 
   it('marks every tool read-only and open-world, with a title', async () => {
     const { tools } = await h.client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(['list_leagues', 'find_teams', 'find_games', 'get_game', 'get_box_score', 'get_plays']);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'list_leagues',
+      'find_teams',
+      'find_games',
+      'get_game',
+      'get_box_score',
+      'get_plays',
+      'get_standings',
+      'get_roster',
+      'get_injuries',
+      'get_transactions',
+      'get_player',
+      'get_leaders',
+    ]);
     for (const tool of tools) {
       expect(tool.title).toBeTruthy();
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
@@ -64,7 +77,7 @@ describe('a 2025-era client', () => {
   it('connects over the in-memory linked pair and calls a tool', async () => {
     const h = await connect({ era: 'legacy' });
     const { tools } = await h.client.listTools();
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(12);
     const result = await h.call('list_leagues');
     expect(result.isError).toBe(false);
     expect(result.json.leagues).toHaveLength(3);

@@ -13,6 +13,7 @@ export const NHL_GAME = '01a1e5f6-713e-7a47-b1d5-dbb74e828b61';
 export const MLB_GAME = '01a2335a-41d3-7c5c-9a0b-5c565b0b6f26';
 export const NCAAF_GAME = '01a1b987-64e7-74e3-8db1-b939d352190d';
 export const JAX_AT_BAL = '01a1b987-644f-7459-b8e0-810b314f71da';
+export const ARSENAL = '01a1cd8e-b1e0-7240-bcc2-3f12b6d742fe';
 export const BILLS = '01a1cca4-3e05-7c90-a80f-05893446d191';
 
 export function fixture<T = unknown>(path: string): T {
@@ -121,7 +122,7 @@ export function createStub(options: StubOptions = {}): Stub {
     const resource = parts[2];
 
     if (resource === 'teams' && parts.length === 3) return json({ data: data.teams, next_cursor: null });
-    if (resource !== 'games') return problem(404, 'not_found', 'No such endpoint.');
+    if (resource !== 'games') return leagueResource(url, league, parts);
     if (parts.length === 3) {
       const states = [...details.values()].flatMap((detail) => (detail.live_state ? [detail.live_state] : []));
       return listGames(url, league, data.games, data.teams, states);
@@ -150,6 +151,50 @@ export function createStub(options: StubOptions = {}): Stub {
   }
 
   return { fetch: fetchStub as typeof fetch, requests };
+}
+
+/** The reads outside games, from fixtures/league. A read without a fixture answers as the API does when it has no data. */
+function leagueResource(url: URL, league: string, parts: string[]): Response {
+  const file = (name: string) => json(fixture(`league/${name}.json`));
+  const query = url.searchParams;
+  const empty = { data: [], players: [], next_cursor: null };
+  switch (parts[2]) {
+    case 'standings':
+      return hasLeagueFile(`${league}-standings`) ? file(`${league}-standings`) : problem(404, 'not_found', 'Standings are not available for this league.');
+    case 'weeks':
+      return WEEK_LEAGUES.has(league) ? file('nfl-weeks') : problem(400, 'bad_request', `${league} doesn't play in weeks.`);
+    case 'injuries': {
+      if (!hasLeagueFile(`${league}-injuries`)) return json(empty);
+      const page = fixture<{ data: { team_id: string }[] }>(`league/${league}-injuries.json`);
+      const teamId = query.get('team_id');
+      return json({ ...page, data: page.data.filter((injury) => !teamId || injury.team_id === teamId) });
+    }
+    case 'transactions': {
+      if (!hasLeagueFile(`${league}-transactions`)) return json(empty);
+      const page = fixture<{ data: { announced_at: string }[] }>(`league/${league}-transactions.json`);
+      return json({ ...page, data: page.data.filter((move) => move.announced_at >= query.get('since')!) });
+    }
+    case 'teams':
+      if (parts[4] === 'roster') return parts[3] === BILLS ? file('nfl-bills-roster') : json(empty);
+      if (parts[4] === 'depth-chart' && parts[3] === BILLS) return file('nfl-bills-depth-chart');
+      if (parts[4] === 'depth-chart' && parts[3] === ARSENAL) return file('epl-arsenal-depth-chart');
+      return problem(404, 'not_found', 'No depth chart.');
+    case 'players':
+      if (parts.length === 3) {
+        const found = /allen/i.test(query.get('search') ?? '');
+        return found ? file('nfl-players-josh-allen') : json({ data: [], teams: [], ambiguous: false, next_cursor: null });
+      }
+      return file(parts[4] === 'stats' ? 'nfl-player-stats-josh-allen' : 'nfl-player-josh-allen');
+    case 'seasons':
+      if (league !== 'nba') return problem(404, 'not_found', `No ${parts[3]} ${parts[4]} season in ${league}.`);
+      return query.get('stat') === 'points_per_game' ? file('nba-leaders-points-per-game') : json(empty);
+    default:
+      return problem(404, 'not_found', 'No such endpoint.');
+  }
+}
+
+function hasLeagueFile(name: string): boolean {
+  return existsSync(new URL(`../fixtures/league/${name}.json`, import.meta.url));
 }
 
 /**

@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 
 import { CallContext } from './context.js';
+import { INJURY_LEAGUES, STANDINGS_LEAGUES, TRANSACTION_LEAGUES } from './coverage.js';
 import { describeError } from './errors.js';
 import { type Logger, silentLogger } from './log.js';
 import { dropNulls, estimateTokens } from './output.js';
@@ -24,19 +25,21 @@ export interface StatpadMcpOptions {
   timeoutMs?: number;
 }
 
-export const INSTRUCTIONS = `Statpad is a live sports data API. These tools read its schedules, live game state, play-by-play, drives, at-bats and box scores. Every tool is read-only.
+export const INSTRUCTIONS = `Statpad is a live sports data API. These tools read its schedules, live game state, play-by-play, drives, at-bats, box scores, standings, rosters, depth charts, injuries, transactions, players and season stats. Every tool is read-only.
 
-Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. There are no earlier games or seasons.
+Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. There are no earlier games or seasons, but season stats and leaders, in the leagues that have them, cover the season from its start. In the Champions League and Europa League they cover only the league phase. season is the year a season starts, so 2026-27 is 2026.
 
-Not available. Say so plainly instead of guessing or using memory: standings, injuries and team rosters (Statpad has NFL, NHL, MLB, NBA and WNBA injury reports and every team's roster, but these tools can't read them), transactions, depth charts, betting odds, season stats and leaders, player profiles and player search. Box scores have player lines only, with no team totals and no score by period. If you add up player lines for a team total, say that you did. MLB box score lines have no doubles, triples, stolen bases or pitching decisions, so count doubles and triples from the at-bats' result in get_plays mode drives with limit 150 and say that you did. If that result is truncated, say the count covers only the at-bats it returned. Pitch counts are missing from the lines in some MLB games, such as some spring training games.
+Not every league has every kind of data. Standings: ${STANDINGS_LEAGUES.join(', ')}. Injuries: ${INJURY_LEAGUES.join(', ')}. Transactions: ${TRANSACTION_LEAGUES.join(', ')}. When a result's note says Statpad doesn't have something, tell the user that plainly instead of guessing or using memory. An empty result with such a note doesn't mean nothing happened.
 
-Workflow. find_games returns game ids, and find_teams returns team ids. With a game id, get_game gives the score and live situation, get_plays the recent or scoring plays and the drives or at-bats, and get_box_score the player stats.
+Not available in any league: betting odds, predictions, polls and rankings, contracts and awards, and a player's game log as one list. If you add up player lines for a team total, say that you did. MLB box score player lines have no doubles, triples, stolen bases or pitching decisions, so count doubles and triples from the at-bats' result in get_plays mode drives with limit 150 and say that you did. If that result is truncated, say the count covers only the at-bats it returned. Pitch counts are missing from the lines in some MLB games, such as some spring training games.
+
+Workflow. find_games returns game ids, and find_teams returns team ids. With a game id, get_game gives the score and live situation, get_plays the recent or scoring plays and the drives or at-bats, get_box_score the score by period, team totals and player stats, and get_roster who dressed. get_player does player search by name and gives season stats, and get_leaders ranks players by a season stat. Every team argument takes a name, so call find_teams only when a name is ambiguous or a tool asks for an id.
 
 Dates and times. find_games reads date as a schedule day in tz, which defaults to America/New_York, and resolves today, yesterday and tomorrow in that zone. Timestamps in results are UTC unless the field is local_time. Statpad lists every game the league has published with both teams known, through the end of its season. A game whose teams aren't known yet, such as a playoff game, isn't listed until they are.
 
 Freshness. The data is live and changes during a game, and stats can be corrected after the final whistle. When you report a live situation, give live_state.updated_at as its time. To follow a game, pass the seq of a result to get_plays as after_seq.
 
-Limits. Each tool call sends at most 3 requests to Statpad. Every key on the account shares one request rate and one monthly allowance, including the account's production apps, so don't poll in a tight loop. If a result has a warning field, pass it on to the user.`;
+Limits. Each tool call makes at most 3 requests to Statpad, not counting retries. Every key on the account shares one request rate and one monthly allowance, including the account's production apps, so don't poll in a tight loop. If a result has a warning field, pass it on to the user.`;
 
 /**
  * Builds an MCP server with the Statpad tools. It knows nothing about its transport, so the

@@ -4,6 +4,8 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { LEAGUES, SEASON_STATS } from '../../src/coverage.js';
+
 const apiKey = process.env.STATPAD_API_KEY;
 if (!apiKey) throw new Error('test:live needs STATPAD_API_KEY, a key for an account that can read at least one league');
 
@@ -66,8 +68,9 @@ describe.each(eras)('over stdio with $name', ({ negotiation }) => {
   });
 
   it('answers every tool on the last finished game it can find', async () => {
-    const { leagues } = (await ok('list_leagues')) as { leagues: Array<{ alias: string }> };
+    const { leagues } = (await ok('list_leagues')) as { leagues: Array<{ alias: string; sport: string }> };
     expect(leagues.length).toBeGreaterThan(0);
+    expect(leagues.filter(({ alias }) => !LEAGUES[alias]).map(({ alias }) => alias), 'leagues missing from src/coverage.ts').toEqual([]);
 
     const to = new Date();
     const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
@@ -85,7 +88,7 @@ describe.each(eras)('over stdio with $name', ({ negotiation }) => {
     }
     expect(game, `no finished game in the last ${days} days in ${leagues.map((l) => l.alias).join(', ')}`).toBeDefined();
 
-    const { count } = (await ok('find_teams', { league })) as { count: number };
+    const { count, teams } = (await ok('find_teams', { league })) as { count: number; teams: Array<{ id: string }> };
     expect(count).toBeGreaterThan(0);
 
     const detail = await ok('get_game', { league, game_id: game!.id });
@@ -96,6 +99,16 @@ describe.each(eras)('over stdio with $name', ({ negotiation }) => {
     const recent = (await ok('get_plays', { league, game_id: game!.id, limit: 5 })) as { plays?: unknown[] };
     expect(recent.plays?.length ?? 0).toBeGreaterThan(0);
     await ok('get_plays', { league, game_id: game!.id, mode: 'scoring' });
+    await ok('get_roster', { league, game_id: game!.id });
+
+    const { players } = (await ok('get_roster', { league, team: teams[0]!.id })) as { players?: Array<{ player: string }> };
+    expect(players?.length ?? 0).toBeGreaterThan(0);
+    await ok('get_player', { league, player: players![0]!.player });
+    await ok('get_standings', { league });
+    await ok('get_injuries', { league });
+    await ok('get_transactions', { league });
+    const [category, stats] = Object.entries(SEASON_STATS[LEAGUES[league!]!.sport])[0]!;
+    await ok('get_leaders', { league, category, stat: stats[0] });
   });
 
   it('maps an unknown game to not_found', async () => {

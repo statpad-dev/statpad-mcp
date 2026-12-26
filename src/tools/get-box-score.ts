@@ -1,10 +1,9 @@
-import type { PlayerGameStats, StatLine } from '@statpad/sdk';
+import type { PeriodScore, PlayerGameStats, StatLine } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
-import { ToolInputError } from '../context.js';
 import { fitCount, MAX_TOKENS, TARGET_TOKENS } from '../output.js';
 import { fold } from '../text.js';
-import { defineTool, gameIdArg, gameTeams, getGame, leagueArg, outputSchema, seqSchema, statLineSchema, teamRefSchema } from './common.js';
+import { defineTool, gameIdArg, gameTeams, getGame, leagueArg, matchGameTeam, outputSchema, seqSchema, statLineSchema, teamRefSchema } from './common.js';
 
 /** The stat that ranks a category's lines in the summary, best first. */
 const RANK_BY: Record<string, string[]> = {
@@ -44,11 +43,11 @@ interface Line extends z.output<typeof lineSchema> {
 export const getBoxScore = defineTool({
   name: 'get_box_score',
   title: 'Get a box score',
-  description: `Get the player stat lines of one game, grouped by stat category, with player names and teams. Filter with team, an id or abbreviation; player, part of a name, ignoring accents; and category, such as ${KNOWN_CATEGORIES.join(', ')}. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Statpad doesn't fill team totals or score by period yet. For a team total, add up that team's player lines for the category, and say the total is summed from player lines.`,
+  description: `Get one game's box score: score by period, team totals and player stat lines grouped by category. Filter with team, a name, abbreviation or id; player, part of a name, ignoring accents; and category, such as ${KNOWN_CATEGORIES.join(', ')}. category narrows the team totals too, which have some categories of their own, such as offense, so leave it out to see them all. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Some games have no team totals or score by period, and a note says so.`,
   input: z.object({
     league: leagueArg,
     game_id: gameIdArg,
-    team: z.string().min(1).max(100).optional().describe('Only this team: its id or abbreviation, such as BUF.'),
+    team: z.string().min(1).max(100).optional().describe('Only this team: its name, abbreviation or id, such as BUF.'),
     player: z.string().min(1).max(100).optional().describe('Only players whose name contains this, such as "allen".'),
     category: z
       .string()
@@ -63,6 +62,10 @@ export const getBoxScore = defineTool({
     away: teamRefSchema,
     home: teamRefSchema,
     filters: z.object({ team: z.string().optional(), player: z.string().optional(), category: z.string().optional() }).optional(),
+    score_by_period: z
+      .array(z.object({ period: z.number(), type: z.string().optional().describe('overtime or shootout.'), away: z.number().optional(), home: z.number().optional() }))
+      .optional(),
+    team_totals: z.array(z.object({ team: z.string(), stats: z.record(z.string(), statLineSchema) })).optional().describe('By category, whose names differ from the player categories.'),
     lines: z.number().describe('How many player lines matched, before any trimming.'),
     categories: z.record(z.string(), z.array(lineSchema)),
     seq: seqSchema,
@@ -78,15 +81,7 @@ export const getBoxScore = defineTool({
     const names = new Map(roster.players.map((p) => [p.id, p.full_name]));
     const entries = new Map(roster.data.map((entry) => [entry.player_id, entry]));
 
-    let teamId: string | undefined;
-    if (team !== undefined) {
-      const wanted = fold(team);
-      const match = [away, home].find((t) => t.id === team || fold(t.alias) === wanted || fold(t.name) === wanted);
-      if (!match) {
-        throw new ToolInputError(`"${team}" isn't in this game. The teams are ${away.alias} (${away.name}) and ${home.alias} (${home.name}).`);
-      }
-      teamId = match.id;
-    }
+    const teamId = team === undefined ? undefined : matchGameTeam(team, away, home).id;
 
     const all = box.players.flatMap((stats) => linesOf(stats, names, entries, index.alias.bind(index)));
     const lines = all.filter(
@@ -96,6 +91,16 @@ export const getBoxScore = defineTool({
         (category === undefined || line.category === category),
     );
     const filtered = team !== undefined || player !== undefined || category !== undefined;
+    const totals =
+      player === undefined
+        ? box.teams
+            .filter((entry) => teamId === undefined || entry.team_id === teamId)
+            .map((entry) => ({
+              team: index.alias(entry.team_id) ?? entry.team_id,
+              stats: category === undefined ? entry.stats : Object.fromEntries(Object.entries(entry.stats).filter(([name]) => name === category)),
+            }))
+            .filter((entry) => Object.keys(entry.stats).length > 0)
+        : [];
     const base = {
       league,
       game_id,
@@ -103,6 +108,8 @@ export const getBoxScore = defineTool({
       away,
       home,
       filters: filtered ? { team, player, category } : undefined,
+      score_by_period: scoreByPeriod(box.period_scores, away.id),
+      team_totals: totals.length > 0 ? totals : undefined,
       lines: lines.length,
       seq: box.seq,
     };
@@ -117,16 +124,32 @@ export const getBoxScore = defineTool({
       const present = [...new Set(all.map((line) => line.category))].join(', ');
       return { ...result, note: `No player line matched the filters. This game has these categories: ${present || 'none yet'}.` };
     }
+    const missing = [box.teams.length === 0 && 'team totals', box.period_scores.length === 0 && 'score by period'].filter(Boolean);
+    const note =
+      missing.length > 0 && player === undefined && category === undefined
+        ? `Statpad has no ${missing.join(' or ')} for this game.${box.teams.length === 0 ? " If you add up player lines for a team total, say that you did." : ''}`
+        : undefined;
     if (kept < longest) {
       return {
         ...result,
+        note,
         truncated: true,
         hint: `Showing the top ${kept} lines of each category. Filter by team, player or category to see every line.`,
       };
     }
-    return result;
+    return { ...result, note };
   },
 });
+
+function scoreByPeriod(scores: PeriodScore[], awayId: string): { period: number; type?: string; away?: number; home?: number }[] | undefined {
+  const periods = new Map<number, { period: number; type?: string; away?: number; home?: number }>();
+  for (const { team_id, period, period_type, points } of scores) {
+    const row = periods.get(period) ?? { period, ...(period_type === 'regular' ? {} : { type: period_type }) };
+    row[team_id === awayId ? 'away' : 'home'] = points;
+    periods.set(period, row);
+  }
+  return periods.size > 0 ? [...periods.values()].sort((a, b) => a.period - b.period) : undefined;
+}
 
 function linesOf(
   stats: PlayerGameStats,
