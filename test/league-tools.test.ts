@@ -268,7 +268,30 @@ describe('get_transactions', () => {
     const override = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ ...page, data, next_cursor: null }) : undefined);
     const result = await (await open({ override })).call('get_transactions', { league: 'nba' });
     expect(result.isError).toBe(false);
-    expect(result.json.transactions).toHaveLength(1);
+    expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(result.json.transactions[0].description).toMatch(/^x{999}…$/);
+    expect(result.json.next_cursor).toBeDefined();
+  });
+
+  it('says to start again when so many moves were added that a cursor would skip some', async () => {
+    const move = (index: number, id: string) => ({
+      id, league: 'nba', type: 'signed', description: `Signed ${id}.`, player_id: null, from_team_id: null, to_team_id: null,
+      effective_on: '2026-10-01', announced_at: `2026-10-01T07:00:00.${String(index).padStart(6, '0')}Z`, derived: false,
+    });
+    const original = Array.from({ length: 1300 }, (_, index) => move(1000 + index, `t${index}`));
+    let moves = original;
+    const override = (url: URL) => {
+      if (!url.pathname.endsWith('/transactions')) return undefined;
+      const from = Number(url.searchParams.get('cursor') ?? 0);
+      const to = from + Number(url.searchParams.get('limit'));
+      return json({ data: moves.slice(from, to), players: [], next_cursor: to < moves.length ? String(to) : null });
+    };
+    const harness = await open({ override });
+    const first = await harness.call('get_transactions', { league: 'nba', since: '2026-10-01' });
+    moves = [...Array.from({ length: first.json.transactions.length + 1 }, (_, index) => move(index, `late${index}`)), ...original];
+    const next = await harness.call('get_transactions', { league: 'nba', since: '2026-10-01', cursor: first.json.next_cursor });
+    expect(next.isError).toBe(true);
+    expect(next.json.message).toContain('Call again without cursor');
   });
 
   it('tells a league without transactions from a quiet week', async () => {

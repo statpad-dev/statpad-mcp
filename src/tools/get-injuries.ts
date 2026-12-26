@@ -3,7 +3,7 @@ import * as z from 'zod/v4';
 
 import { REQUEST_BUDGET } from '../context.js';
 import { INJURY_LEAGUES, leagueLabel } from '../coverage.js';
-import { dropNulls, MAX_TOKENS, TARGET_TOKENS } from '../output.js';
+import { clip, dropNulls, MAX_TOKENS, TARGET_TOKENS } from '../output.js';
 import { fold } from '../text.js';
 import { defineTool, leagueArg, outputSchema, teamRefSchema } from './common.js';
 import { nextOffset, notes, offsetArg, pageRows, resolveTeam, teamArg, teamIndex } from './lookup.js';
@@ -76,7 +76,7 @@ export const getInjuries = defineTool({
       status: injury.status ?? undefined,
       injury: describeInjury(injury),
       practice: injury.practice_status ?? undefined,
-      comment: injury.comment ?? undefined,
+      comment: injury.comment ? clip(injury.comment) : undefined,
       estimated_return: injury.estimated_return ?? undefined,
       reported_at: injury.reported_at?.slice(0, 10),
     }));

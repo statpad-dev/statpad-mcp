@@ -3,7 +3,7 @@ import * as z from 'zod/v4';
 
 import { REQUEST_BUDGET, ToolInputError } from '../context.js';
 import { ANNOUNCED_TRANSACTION_LEAGUES, DERIVED_TRANSACTION_LEAGUES, leagueLabel, TRANSACTION_LEAGUES } from '../coverage.js';
-import { dropNulls, fitCount, TARGET_TOKENS } from '../output.js';
+import { clip, dropNulls, fitCount, TARGET_TOKENS } from '../output.js';
 import { fold } from '../text.js';
 import { DEFAULT_TIME_ZONE, localParts } from '../time.js';
 import { defineTool, leagueArg, outputSchema, teamRefSchema } from './common.js';
@@ -66,6 +66,10 @@ export const getTransactions = defineTool({
 
     const names = new Map(pages.flatMap((page) => page.players).map((entry) => [entry.id, entry.full_name]));
     const all = pages.flatMap((page) => page.data);
+    const lastRead = all.at(-1);
+    if (before && lastRead && pages.at(-1)!.next_cursor !== null && isEarlier(lastRead, before)) {
+      throw new ToolInputError('Statpad has added many earlier moves since that result, so its cursor no longer reaches the rest. Call again without cursor.');
+    }
     const matches = all
       .map((move) => ({ move, name: move.player_id ? names.get(move.player_id) : undefined }))
       .filter(
@@ -78,7 +82,7 @@ export const getTransactions = defineTool({
     const rows = left.map(({ move, name }) => ({
       date: move.effective_on,
       type: move.type,
-      description: move.description,
+      description: clip(move.description),
       player: name && !fold(move.description).includes(fold(name)) ? name : undefined,
       from: teams.name(move.from_team_id) ?? move.from_team_id ?? undefined,
       to: teams.name(move.to_team_id) ?? move.to_team_id ?? undefined,
