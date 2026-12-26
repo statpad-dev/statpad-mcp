@@ -105,7 +105,7 @@ export function pageRows<T, R extends object>(
 ): R & { truncated?: boolean; next_offset?: number; hint?: string; note?: string } {
   const { offset, limit, tokens, narrow } = options;
   const page = rows.slice(offset, limit === undefined ? undefined : offset + limit);
-  const kept = fitCount(page.length, tokens, (count) => build(page.slice(0, count)));
+  const kept = Math.max(fitCount(page.length, tokens, (count) => build(page.slice(0, count))), Math.min(page.length, 1));
   const result = build(page.slice(0, kept));
   const next = offset + kept;
   if (rows.length > 0 && page.length === 0) return { ...result, note: `offset ${offset} is past the last row. There are ${rows.length}.` };

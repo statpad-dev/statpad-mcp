@@ -217,26 +217,29 @@ describe('get_transactions', () => {
     const override = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ ...page, next_cursor: 'more' }) : undefined);
     const result = await (await open({ override })).call('get_transactions', { league: 'nba', since: '2026-01-01' });
     expect(result.json.truncated).toBe(true);
-    expect(result.json.next_cursor).toMatch(/^\d+\.$|^\.more$/);
+    expect(result.json.next_cursor).toContain('|');
     expect(result.json.note).toMatch(/^This part covers 2026-\d\d-\d\d to 2026-12-20/);
-    const later = await h!.call('get_transactions', { league: 'nba', since: '2026-01-01', cursor: '.more', player: 'nobody at all' });
+    const later = await h!.call('get_transactions', { league: 'nba', since: '2026-01-01', cursor: 'more|||', player: 'nobody at all' });
     expect(query(later.requests[0]!)).toMatchObject({ since: '2026-01-01T00:00:00Z', cursor: 'more' });
     expect(later.json.note).toMatch(/^No move in this part matches\. This part covers/);
     expect((await h!.call('get_transactions', { league: 'nba', cursor: 'nonsense' })).json.message).toContain('not from get_transactions');
   });
 
-  it('reaches every move once by cursor, whether or not the team list is in memory, while moves are added', async () => {
-    const total = 1300;
-    const move = (index: number) => ({
-      id: `t${index}`, league: 'nba', type: 'signed', description: `Signed player number ${index} to a contract.`, player_id: null, from_team_id: null, to_team_id: null,
-      effective_on: `2026-10-${String(1 + Math.floor(index / 50)).padStart(2, '0')}`, announced_at: `2026-10-${String(1 + Math.floor(index / 50)).padStart(2, '0')}T07:00:00Z`, derived: false,
+  it('reaches every move once by cursor, whether or not the team list is in memory, while others are added and removed', async () => {
+    const day = (index: number) => `2026-10-${String(1 + Math.floor(index / 50)).padStart(2, '0')}`;
+    const move = (index: number, id = `t${String(index).padStart(5, '0')}`) => ({
+      id, league: 'nba', type: 'signed', description: `Signed player number ${id} to a contract.`, player_id: null, from_team_id: null, to_team_id: null,
+      effective_on: day(index), announced_at: `${day(index)}T07:00:00Z`, derived: false,
     });
-    let size = total;
+    const original = Array.from({ length: 1300 }, (_, index) => move(index));
+    let moves = original;
     const override = (url: URL) => {
       if (!url.pathname.endsWith('/transactions')) return undefined;
-      const from = Number(url.searchParams.get('cursor') ?? 0);
-      const to = Math.min(from + Number(url.searchParams.get('limit')), size);
-      return json({ data: Array.from({ length: to - from }, (_, index) => move(from + index)), players: [], next_cursor: to < size ? String(to) : null });
+      const after = url.searchParams.get('cursor');
+      const rest = after ? moves.filter((entry) => `${entry.announced_at} ${entry.id}` > after) : moves;
+      const data = rest.slice(0, Number(url.searchParams.get('limit')));
+      const last = data.at(-1);
+      return json({ data, players: [], next_cursor: last && data.length < rest.length ? `${last.announced_at} ${last.id}` : null });
     };
     const harness = await open({ override });
     const seen: string[] = [];
@@ -247,14 +250,25 @@ describe('get_transactions', () => {
       const result = await harness.call('get_transactions', { league: 'nba', since: '2026-10-01', ...(cursor ? { cursor } : {}) });
       expect(result.isError).toBe(false);
       expect(result.requests.length).toBeLessThanOrEqual(3);
-      seen.push(...result.json.transactions.map((row: { description: string }) => row.description));
+      seen.push(...result.json.transactions.map((row: { description: string }) => /number (\S+)/.exec(row.description)![1]));
       cursor = result.json.next_cursor;
       calls += 1;
-      if (cursor && !cursor.startsWith('.') && cursor.endsWith('.1000')) size = total + 5;
+      if (calls === 2) moves = [move(0, 't00000a'), move(0, 't00000b'), ...original].sort((a, b) => (`${a.announced_at} ${a.id}` < `${b.announced_at} ${b.id}` ? -1 : 1));
+      if (calls === 4) moves = original.filter((_, index) => index !== 1 && index !== 2);
     } while (cursor && calls < 100);
     expect(cursor).toBeUndefined();
     expect(new Set(seen).size).toBe(seen.length);
-    expect(seen.filter((text) => Number(/number (\d+)/.exec(text)![1]) < total)).toHaveLength(total);
+    const kept = original.map(({ id }) => id).filter((id) => id !== 't00001' && id !== 't00002');
+    expect(kept.filter((id) => !seen.includes(id))).toEqual([]);
+  });
+
+  it('moves past a row too long for one result', async () => {
+    const page = fixture<{ data: object[] }>('league/nba-transactions.json');
+    const data = page.data.map((entry) => ({ ...entry, description: 'x'.repeat(30_000) }));
+    const override = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ ...page, data, next_cursor: null }) : undefined);
+    const result = await (await open({ override })).call('get_transactions', { league: 'nba' });
+    expect(result.isError).toBe(false);
+    expect(result.json.transactions).toHaveLength(1);
   });
 
   it('tells a league without transactions from a quiet week', async () => {
@@ -271,6 +285,22 @@ describe('get_player', () => {
     expect(result.json.player).toMatchObject({ id: ALLEN, name: 'Josh Allen', position: 'QB', team: 'Buffalo Bills' });
     expect(result.json.other_matches).toMatchObject([{ name: 'Josh Hines-Allen', team: 'Jacksonville Jaguars' }]);
     expect(result.json.season_stats.find((line: { category: string }) => line.category === 'passing')).toMatchObject({ season: 2026, games: 15, stats: { yards: 3668 } });
+  });
+
+  it('pages the stat lines of a long career', async () => {
+    const line = { player_id: ALLEN, season_type: 'REG', category: 'passing', team_id: null, games: 17, version: 1, stats: Object.fromEntries(Array.from({ length: 60 }, (_, index) => [`a_long_stat_code_${index}`, index])) };
+    const data = Array.from({ length: 40 }, (_, index) => ({ ...line, season_year: 2026 - index }));
+    const override = (url: URL) => (url.pathname.endsWith('/stats') ? json({ data, next_cursor: null }) : undefined);
+    const harness = await open({ override });
+    const seasons: number[] = [];
+    let offset: number | undefined = 0;
+    while (offset !== undefined) {
+      const { json: page, tokens } = await harness.call('get_player', { league: 'nfl', player: ALLEN, offset });
+      expect(tokens).toBeLessThanOrEqual(MAX_TOKENS);
+      seasons.push(...page.season_stats.map((row: { season: number }) => row.season));
+      offset = page.next_offset;
+    }
+    expect(seasons).toEqual(data.map((row) => row.season_year));
   });
 
   it('finds the team of a player read by id', async () => {
@@ -470,6 +500,13 @@ describe('a league with more teams than a page', () => {
     const games = await harness.call('find_games', { league: 'ncaab', date: 'today', team: 'UConn' });
     expect(games.requests).toHaveLength(1);
     expect(query(games.requests[0]!).team_id).toBe(last.id);
+  });
+
+  it('says the league has no transactions without looking up the team', async () => {
+    const none = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ data: [], players: [], next_cursor: null }) : override(url));
+    const result = await (await open({ override: none })).call('get_transactions', { league: 'ncaab', team: 'College 3' });
+    expect(result.json.note).toBe("Statpad doesn't have NCAA men's basketball transactions.");
+    expect(result.requests).toHaveLength(1);
   });
 
   it('does not take a nickname from part of the list, but takes a school', async () => {

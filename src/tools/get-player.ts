@@ -6,7 +6,7 @@ import { leagueLabel } from '../coverage.js';
 import { dropNulls, MAX_TOKENS } from '../output.js';
 import { TeamIndex } from '../teams.js';
 import { defineTool, leagueArg, outputSchema, seasonArg, seasonTypeArg, statLineSchema } from './common.js';
-import { isGuid, notes, pageRows } from './lookup.js';
+import { isGuid, nextOffset, notes, offsetArg, pageRows } from './lookup.js';
 
 const MATCHES = 10;
 
@@ -44,6 +44,7 @@ const output = outputSchema({
     })
     .optional(),
   season_stats: z.array(seasonRow).optional(),
+  next_offset: nextOffset,
   matches: z.array(matchRow).optional().describe('Players the name may mean, when it is not clear which one.'),
   other_matches: z.array(matchRow).optional().describe('Others with a similar name. Check that player is who the user means.'),
 });
@@ -60,9 +61,10 @@ export const getPlayer = defineTool({
     player: z.string().min(2).max(100).describe('Such as mahomes, Allen BUF, SGA or a player id.'),
     season: seasonArg.describe('Only stats of the season that starts this year. Default every season Statpad has.'),
     season_type: seasonTypeArg.optional().describe('Only REG, the regular season, or PST, the postseason.'),
+    offset: offsetArg,
   }),
   output,
-  async run({ league, player: wanted, season, season_type }, ctx) {
+  async run({ league, player: wanted, season, season_type, offset }, ctx) {
     const search = (text: string) =>
       ctx
         .request((signal) => ctx.statpad.players.listPlayers({ path: { league }, query: { search: text, limit: MATCHES }, signal }))
@@ -71,7 +73,7 @@ export const getPlayer = defineTool({
     if (isGuid(wanted)) {
       const [player, lines] = await readPlayer(ctx, league, wanted, season, season_type);
       const found = await search(player.full_name);
-      return view(league, player, lines, found, found.data.find((entry) => entry.id === wanted), [], { season });
+      return view(league, player, lines, found, found.data.find((entry) => entry.id === wanted), [], { season, offset });
     }
 
     const found = await search(wanted);
@@ -96,7 +98,7 @@ export const getPlayer = defineTool({
       });
     }
     const [player, lines] = await readPlayer(ctx, league, first.id, season, season_type);
-    return view(league, player, lines, found, first, found.data.slice(1), { season });
+    return view(league, player, lines, found, first, found.data.slice(1), { season, offset });
   },
 });
 
@@ -142,7 +144,7 @@ function view(
   found: PlayerList,
   listing: PlayerListing | undefined,
   others: PlayerListing[],
-  asked: { season: number | undefined },
+  asked: { season: number | undefined; offset: number },
 ): Output {
   const teams = new TeamIndex(found.teams);
   const profile = {
@@ -169,11 +171,12 @@ function view(
     games: line.games,
     stats: line.stats,
   }));
-  const { next_offset, hint, ...result } = pageRows(rows, { offset: 0, tokens: MAX_TOKENS }, (season_stats) => dropNulls({ ...base, season_stats }) as Output);
+  const result = pageRows(rows, { offset: asked.offset, tokens: MAX_TOKENS, narrow: 'pass season or season_type' }, (season_stats) => dropNulls({ ...base, season_stats }) as Output);
   return {
     ...result,
-    ...(next_offset === undefined && lines.next_cursor === null ? {} : { truncated: true, hint: 'Showing the newest seasons. Pass season or season_type for the others.' }),
+    ...(result.next_offset === undefined && lines.next_cursor !== null ? { truncated: true, hint: 'These are the newest seasons. Pass season or season_type for the others.' } : {}),
     note: notes(
+      result.note,
       !listing?.team_id && 'Statpad has this player on no current roster in the league.',
       rows.length === 0 && `Statpad has no season stats for this player${asked.season ? ` in ${asked.season}` : ''}.`,
       Object.values(profile).every((value) => value === null || value === undefined) &&
