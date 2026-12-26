@@ -93,6 +93,10 @@ export const offsetArg = z.number().int().min(0).default(0).describe('Rows to sk
 
 export const nextOffset = z.number().optional().describe('Pass as offset for the next rows. Missing on the last page.');
 
+export const cursorArg = z.string().min(1).max(1000).optional().describe('next_cursor from the previous result, with the same other arguments.');
+
+export const nextCursor = z.string().optional().describe('Pass as cursor to read on. Missing at the end.');
+
 /** The rows from offset that fit, with how to read the rest. `build` makes the result for some rows. */
 export function pageRows<T, R extends object>(
   rows: readonly T[],

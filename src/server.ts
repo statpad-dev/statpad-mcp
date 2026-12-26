@@ -27,7 +27,7 @@ export interface StatpadMcpOptions {
 
 export const INSTRUCTIONS = `Statpad is a live sports data API. These tools read its schedules, live game state, play-by-play, drives, at-bats, box scores, standings, rosters, depth charts, injuries, transactions, players and season stats. Every tool is read-only.
 
-Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. There are no earlier games or seasons, but season stats and leaders cover the whole current season. season is the year a season starts, so 2026-27 is 2026.
+Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. There are no earlier games or seasons, but season stats and leaders, in the leagues that have them, cover the season from its start. In the Champions League and Europa League they cover only the league phase. season is the year a season starts, so 2026-27 is 2026.
 
 Not every league has every kind of data. Standings: ${STANDINGS_LEAGUES.join(', ')}. Injuries: ${INJURY_LEAGUES.join(', ')}. Transactions: ${TRANSACTION_LEAGUES.join(', ')}. When a result's note says Statpad doesn't have something, tell the user that plainly instead of guessing or using memory. An empty result with such a note doesn't mean nothing happened.
 
@@ -39,7 +39,7 @@ Dates and times. find_games reads date as a schedule day in tz, which defaults t
 
 Freshness. The data is live and changes during a game, and stats can be corrected after the final whistle. When you report a live situation, give live_state.updated_at as its time. To follow a game, pass the seq of a result to get_plays as after_seq.
 
-Limits. Each tool call sends at most 3 requests to Statpad. Every key on the account shares one request rate and one monthly allowance, including the account's production apps, so don't poll in a tight loop. If a result has a warning field, pass it on to the user.`;
+Limits. Each tool call makes at most 3 requests to Statpad, not counting retries. Every key on the account shares one request rate and one monthly allowance, including the account's production apps, so don't poll in a tight loop. If a result has a warning field, pass it on to the user.`;
 
 /**
  * Builds an MCP server with the Statpad tools. It knows nothing about its transport, so the

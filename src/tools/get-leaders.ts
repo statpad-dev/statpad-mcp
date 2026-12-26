@@ -4,7 +4,7 @@ import { REQUEST_BUDGET, ToolInputError } from '../context.js';
 import { currentSeason, leagueLabel, LOW_IS_BETTER, SEASON_STATS, sportOf } from '../coverage.js';
 import { dropNulls, TARGET_TOKENS } from '../output.js';
 import { defineTool, leagueArg, outputSchema, seasonArg, seasonTypeArg, teamRefSchema } from './common.js';
-import { nextOffset, notes, offsetArg, resolveTeam, teamArg, unlessMissing } from './lookup.js';
+import { cursorArg, nextCursor, notes, resolveTeam, teamArg, unlessMissing } from './lookup.js';
 
 const PAGE = 500;
 const MAX_LIMIT = 50;
@@ -30,7 +30,7 @@ export const getLeaders = defineTool({
     qualifier_min: z.number().min(0).optional(),
     order: z.enum(['desc', 'asc']).optional(),
     limit: z.number().int().min(1).max(MAX_LIMIT).default(10),
-    offset: offsetArg,
+    cursor: cursorArg,
   }),
   output: outputSchema({
     league: z.string(),
@@ -41,16 +41,15 @@ export const getLeaders = defineTool({
     order: z.string(),
     team: teamRefSchema.partial({ alias: true, name: true }).optional(),
     leaders: z.array(z.object({ rank: z.number().describe('Rank in the league.'), player: z.string(), position: z.string().optional(), value: z.number() })),
-    next_offset: nextOffset,
+    next_cursor: nextCursor,
   }),
   async run(args, ctx) {
-    const { league, stat, season_type, min_games, qualifier, qualifier_min, limit, offset } = args;
+    const { league, stat, season_type, min_games, qualifier, qualifier_min, limit } = args;
     const category = args.category ?? categoryOf(league, stat);
     const season = args.season ?? currentSeason(league, ctx.now());
     const order = args.order ?? (LOW_IS_BETTER.has(stat) ? 'asc' : 'desc');
+    const start = args.cursor === undefined ? { rank: 0, skip: 0 } : parsePosition(args.cursor);
     const team = args.team === undefined ? undefined : await resolveTeam(ctx, league, args.team, 2);
-    const wanted = offset + limit;
-    const size = team ? PAGE : Math.min(PAGE, wanted + 1);
     const read = (cursor?: string) =>
       unlessMissing(
         ctx.request((signal) =>
@@ -60,7 +59,7 @@ export const getLeaders = defineTool({
               category,
               stat,
               order,
-              limit: size,
+              limit: team ? PAGE : limit,
               ...(min_games === undefined ? {} : { min_games }),
               ...(qualifier === undefined ? {} : { qualifier, qualifier_min: qualifier_min ?? 1 }),
               ...(cursor ? { cursor } : {}),
@@ -71,33 +70,43 @@ export const getLeaders = defineTool({
       ).then((response) => response?.data ?? { data: [], players: [], next_cursor: null });
 
     const [first, roster] = await Promise.all([
-      read(),
+      read(start.at),
       team ? ctx.request((signal) => ctx.statpad.teams.getTeamRoster({ path: { league, team_id: team.id }, query: { limit: PAGE }, signal })) : undefined,
     ]);
     const onTeam = roster && new Set(roster.data.data.map((entry) => entry.player_id));
-    const pages = [first];
-    const matched = () =>
-      pages
-        .flatMap((page) => page.data)
-        .map((leader, index) => ({ ...leader, rank: index + 1 }))
-        .filter((leader) => !onTeam || onTeam.has(leader.player_id));
-    while (matched().length <= wanted && pages.at(-1)!.next_cursor !== null && ctx.requests < REQUEST_BUDGET) {
-      pages.push(await read(pages.at(-1)!.next_cursor!));
+    const leaders: { rank: number; player: string; position?: string; value: number }[] = [];
+    let page = first;
+    let { rank, skip, at }: Position = start;
+    let next: Position | undefined;
+    for (;;) {
+      const players = new Map(page.players.map((player) => [player.id, player]));
+      const matches = page.data.map((leader, index) => ({ ...leader, index })).filter(({ index, player_id }) => index >= skip && (!onTeam || onTeam.has(player_id)));
+      const taken = matches.slice(0, limit - leaders.length);
+      leaders.push(
+        ...taken.map(({ player_id, value, index }) => ({
+          rank: rank + index + 1,
+          player: players.get(player_id)?.full_name ?? player_id,
+          position: players.get(player_id)?.primary_position ?? undefined,
+          value,
+        })),
+      );
+      if (matches.length > taken.length) {
+        next = { rank, skip: taken.at(-1)!.index + 1, at };
+        break;
+      }
+      rank += page.data.length;
+      if (page.next_cursor === null) break;
+      skip = 0;
+      at = page.next_cursor;
+      if (leaders.length === limit || ctx.requests >= REQUEST_BUDGET) {
+        next = { rank, skip, at };
+        break;
+      }
+      page = await read(at);
     }
-
-    const players = new Map(pages.flatMap((page) => page.players).map((player) => [player.id, player]));
-    const all = matched();
-    const leaders = all.slice(offset, wanted).map((leader) => ({
-      rank: leader.rank,
-      player: players.get(leader.player_id)?.full_name ?? leader.player_id,
-      position: players.get(leader.player_id)?.primary_position ?? undefined,
-      value: leader.value,
-    }));
-    const readCount = pages.reduce((sum, page) => sum + page.data.length, 0);
-    const unread = pages.at(-1)!.next_cursor !== null;
     const base = dropNulls({ league, season, season_type, category, stat, order, team, leaders });
 
-    if (readCount === 0) {
+    if (rank === 0 && !next) {
       const known = SEASON_STATS[sportOf(league) ?? 'football'][category]?.includes(stat);
       const minimum = min_games !== undefined || qualifier !== undefined;
       if (!known && !minimum) throw unknownStat(league, stat, category);
@@ -111,14 +120,14 @@ export const getLeaders = defineTool({
         ),
       };
     }
-    const more = all.length > wanted || (!team && unread);
+    const unread = team && next && leaders.length < limit;
     return {
       ...base,
-      ...(more ? { next_offset: wanted } : {}),
+      ...(next ? { next_cursor: [next.rank, next.skip, next.at ?? ''].join('.') } : {}),
       note: notes(
-        leaders.length === 0 && (team ? `Nobody on this team's current roster is ranked${offset > 0 ? ' past that offset' : ''}.` : `offset ${offset} is past the last player.`),
+        unread && `This call read the league's players down to rank ${rank}, so ${leaders.length === 0 ? 'the team may have players' : 'more of the team may be'} further down. Pass next_cursor as cursor to read on.`,
+        leaders.length === 0 && !unread && (team ? `${args.cursor ? 'Nobody else' : 'Nobody'} on this team's current roster is ranked.` : 'There are no more players.'),
         team && 'These are the players on the current roster, with their totals for the whole season, games for other teams included.',
-        team && unread && all.length <= wanted && `Only the league's first ${readCount} in this stat were checked.`,
         RATE.test(stat) &&
           min_games === undefined &&
           qualifier === undefined &&
@@ -127,6 +136,19 @@ export const getLeaders = defineTool({
     };
   },
 });
+
+/** Where the next result starts: `skip` rows into the page at API cursor `at`, whose first row follows league rank `rank`. */
+interface Position {
+  rank: number;
+  skip: number;
+  at?: string | undefined;
+}
+
+function parsePosition(cursor: string): Position {
+  const [, rank, skip, at] = /^(\d{1,7})\.(\d{1,3})\.(.*)$/.exec(cursor) ?? [];
+  if (rank === undefined) throw new ToolInputError('That cursor is not from get_leaders. Pass next_cursor from its previous result, with the same other arguments.');
+  return { rank: Number(rank), skip: Number(skip), at: at || undefined };
+}
 
 /** The one category of the league's sport that has the stat. */
 function categoryOf(league: string, stat: string): string {
@@ -142,7 +164,10 @@ function categoryOf(league: string, stat: string): string {
 
 function unknownStat(league: string, stat: string, category?: string): ToolInputError {
   const sport = sportOf(league);
-  return new ToolInputError(`Statpad has no ${leagueLabel(league)} season stat ${category ? `${category} ` : ''}${stat}. Use one of these codes.`, {
+  const message = category
+    ? `Statpad has no ${leagueLabel(league)} season stat ${category} ${stat}. Use one of these codes.`
+    : `${stat} isn't one of the usual ${leagueLabel(league)} season stat codes. Use one of these, or pass category too if you know Statpad has it.`;
+  return new ToolInputError(message, {
     stats: sport && (category && SEASON_STATS[sport][category] ? { [category]: SEASON_STATS[sport][category] } : SEASON_STATS[sport]),
   });
 }

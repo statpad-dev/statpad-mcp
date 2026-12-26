@@ -754,7 +754,7 @@
   {
     "name": "get_box_score",
     "title": "Get a box score",
-    "description": "Get one game's box score: score by period, team totals and player stat lines grouped by category. Filter with team, a name, abbreviation or id; player, part of a name, ignoring accents; and category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, batting, pitching, skaters, goalies. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Some games have no team totals or score by period, and a note says so.",
+    "description": "Get one game's box score: score by period, team totals and player stat lines grouped by category. Filter with team, a name, abbreviation or id; player, part of a name, ignoring accents; and category, such as passing, rushing, receiving, defensive, interceptions, fumbles, kicking, punting, kick_returns, punt_returns, soccer, basketball, batting, pitching, skaters, goalies. category narrows the team totals too, which have some categories of their own, such as offense, so leave it out to see them all. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Some games have no team totals or score by period, and a note says so.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1988,7 +1988,7 @@
   {
     "name": "get_transactions",
     "title": "Get transactions",
-    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default.",
+    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default. A call that can't read up to today returns the oldest part and a next_cursor.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2031,6 +2031,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "next_cursor from the previous result, with the same other arguments.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [
@@ -2105,6 +2111,10 @@
         "next_offset": {
           "description": "Pass as offset for the next rows. Missing on the last page.",
           "type": "number"
+        },
+        "next_cursor": {
+          "description": "Pass as cursor to read on. Missing at the end.",
+          "type": "string"
         },
         "truncated": {
           "description": "True when the result was trimmed to fit the response size budget.",
@@ -2453,12 +2463,11 @@
           "minimum": 1,
           "maximum": 50
         },
-        "offset": {
-          "default": 0,
-          "description": "Rows to skip: next_offset from the previous result.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
+        "cursor": {
+          "description": "next_cursor from the previous result, with the same other arguments.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [
@@ -2533,9 +2542,9 @@
             "additionalProperties": false
           }
         },
-        "next_offset": {
-          "description": "Pass as offset for the next rows. Missing on the last page.",
-          "type": "number"
+        "next_cursor": {
+          "description": "Pass as cursor to read on. Missing at the end.",
+          "type": "string"
         },
         "truncated": {
           "description": "True when the result was trimmed to fit the response size budget.",

@@ -216,7 +216,11 @@ describe('get_transactions', () => {
     const override = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ ...page, next_cursor: 'more' }) : undefined);
     const result = await (await open({ override })).call('get_transactions', { league: 'nba', since: '2026-01-01' });
     expect(result.json.truncated).toBe(true);
-    expect(result.json.note).toContain('Pass since 2026-12-20 for later ones');
+    expect(result.json.next_cursor).toBe('more');
+    expect(result.json.note).toMatch(/^This covers only 2026-\d\d-\d\d to 2026-12-20/);
+    const later = await h!.call('get_transactions', { league: 'nba', since: '2026-01-01', cursor: 'more', player: 'nobody at all' });
+    expect(query(later.requests[0]!)).toMatchObject({ since: '2026-01-01T00:00:00Z', cursor: 'more' });
+    expect(later.json.note).toMatch(/^No move in this part matches\. This covers only/);
   });
 
   it('tells a league without transactions from a quiet week', async () => {
@@ -277,7 +281,6 @@ describe('get_leaders', () => {
     expect(new URL(result.requests[0]!.url).pathname).toBe('/v1/nba/seasons/2026/REG/leaders');
     expect(query(result.requests[0]!)).toMatchObject({ category: 'basketball', stat: 'points_per_game', order: 'desc' });
     expect(result.json.leaders[0]).toEqual({ rank: 1, player: 'Luka Doncic', position: 'G', value: 36 });
-    expect(result.json).toMatchObject({ next_offset: 5 });
     expect(result.json.note).toContain('No minimum was applied');
     expect((await h!.call('get_leaders', { league: 'nba', stat: 'points_per_game', min_games: 10 })).json).not.toHaveProperty('note');
   });
@@ -290,6 +293,44 @@ describe('get_leaders', () => {
     expect(result.json.leaders).toEqual([{ rank: 2, player: 'Anthony Edwards', position: 'G', value: 33.25 }]);
     expect(result.json.note).toContain('current roster');
     expect(result.requests.length).toBeLessThanOrEqual(3);
+  });
+
+  it('reads on from a cursor to the last player, keeping ranks, with and without a team', async () => {
+    const players = Array.from({ length: 1700 }, (_, index) => ({ id: `p${index}`, full_name: `Player ${index + 1}`, primary_position: 'G' }));
+    const roster = [3, 4, 700, 1650].map((index) => ({ player_id: `p${index}` }));
+    const override = (url: URL) => {
+      if (url.pathname.endsWith('/roster')) return json({ data: roster, players: [], next_cursor: null });
+      if (!url.pathname.endsWith('/leaders')) return undefined;
+      const from = Number(url.searchParams.get('cursor') ?? 0);
+      const rows = players.slice(from, from + Number(url.searchParams.get('limit')));
+      const to = from + rows.length;
+      return json({ data: rows.map(({ id }, index) => ({ player_id: id, value: 5000 - from - index })), players: rows, next_cursor: to < players.length ? String(to) : null });
+    };
+    const harness = await open({ override });
+    const read = async (args: object, limit: number) => {
+      const ranks: number[] = [];
+      let cursor: string | undefined;
+      let calls = 0;
+      do {
+        const result = await harness.call('get_leaders', { league: 'nba', stat: 'points', limit, ...args, ...(cursor ? { cursor } : {}) });
+        expect(result.isError).toBe(false);
+        expect(result.requests.length).toBeLessThanOrEqual(3);
+        ranks.push(...result.json.leaders.map((leader: { rank: number }) => leader.rank));
+        cursor = result.json.next_cursor;
+        if (cursor && result.json.leaders.length < limit) expect(result.json.note).toContain('read on');
+        calls += 1;
+      } while (cursor && calls < 50);
+      return ranks;
+    };
+    expect(await read({}, 50)).toEqual(players.map((_, index) => index + 1));
+    expect(await read({ team: 'Knicks' }, 1)).toEqual([4, 5, 701, 1651]);
+    expect(await read({ team: 'Knicks' }, 10)).toEqual([4, 5, 701, 1651]);
+    expect((await harness.call('get_leaders', { league: 'nba', stat: 'points', cursor: 'nonsense' })).json.message).toContain('not from get_leaders');
+  });
+
+  it('finds a stat the sport has in more than one place', async () => {
+    const result = await (await open()).call('get_leaders', { league: 'nhl', stat: 'time_on_ice' });
+    expect(result.json.categories).toEqual(['skaters', 'goalies']);
   });
 
   it('ranks low-is-better stats from the lowest', async () => {

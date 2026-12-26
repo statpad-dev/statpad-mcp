@@ -134,7 +134,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `get_player` | A player found by name, with their team, position and season stats. |
 | `get_leaders` | A league's or a team's players ranked by a season stat. |
 
-A long list comes in pages: the result has `next_offset`, and the agent passes it back as `offset`.
+A long list comes in pages: the result has `next_offset` or `next_cursor`, and the agent passes it back as `offset` or `cursor`.
 
 Statpad covers the NFL, NBA, WNBA (in its offseason until May 2027), MLB (in its offseason until spring training in February 2027), NHL, NCAA football and men's basketball, the Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, the Champions League, the Europa League, Liga MX, MLS and the NWSL (in its offseason until February 2027). `list_leagues` returns the leagues your plan includes, and the agent checks it instead of assuming.
 
@@ -166,7 +166,7 @@ Statpad started collecting each league in November 2026, except MLB, whose histo
 
 The server keeps each tool call small, so an agent can't run up your usage by accident:
 
-- A tool call sends at most 3 requests to Statpad, and gives up after 10 seconds.
+- A tool call makes at most 3 requests to Statpad, not counting retries, and gives up after 10 seconds.
 - The server retries a failed request once, and never retries a `quota_exhausted` answer.
 - A result aims for about 2,000 tokens and never goes past about 6,000. When it trims a list, it says so and tells the agent how to ask for the rest, such as the next page or a filter by team.
 - When less than 5% of your monthly allowance is left, every result carries a warning that the agent passes on to you.

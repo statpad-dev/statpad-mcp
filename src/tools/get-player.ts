@@ -1,4 +1,4 @@
-import type { Player, PlayerList, PlayerListing, PlayerSeasonStats } from '@statpad/sdk';
+import type { Player, PlayerList, PlayerListing, PlayerSeasonStats, PlayerSeasonStatsList } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
 import type { CallContext } from '../context.js';
@@ -115,14 +115,14 @@ async function readPlayer(
   id: string,
   season_year: number | undefined,
   season_type: PlayerSeasonStats['season_type'] | undefined,
-): Promise<[Player, PlayerSeasonStats[]]> {
+): Promise<[Player, PlayerSeasonStatsList]> {
   const path = { league, player_id: id };
   const query = { limit: 100, ...(season_year ? { season_year } : {}), ...(season_type ? { season_type } : {}) };
   const [profile, stats] = await Promise.all([
     ctx.request((signal) => ctx.statpad.players.getPlayer({ path, signal })),
     ctx.request((signal) => ctx.statpad.players.listPlayerStats({ path, query, signal })),
   ]);
-  return [profile.data.player, stats.data.data];
+  return [profile.data.player, stats.data];
 }
 
 function matchView(entry: PlayerListing, teams: TeamIndex): z.output<typeof matchRow> {
@@ -138,7 +138,7 @@ function matchView(entry: PlayerListing, teams: TeamIndex): z.output<typeof matc
 function view(
   league: string,
   player: Player,
-  lines: PlayerSeasonStats[],
+  lines: PlayerSeasonStatsList,
   found: PlayerList,
   listing: PlayerListing | undefined,
   others: PlayerListing[],
@@ -161,7 +161,7 @@ function view(
     player: { id: player.id, name: player.full_name, position: player.primary_position, team: teams.name(listing?.team_id), ...profile },
     other_matches: others.length > 0 ? others.slice(0, 5).map((entry) => matchView(entry, teams)) : undefined,
   };
-  const rows = lines.map((line) => ({
+  const rows = lines.data.map((line) => ({
     season: line.season_year,
     season_type: line.season_type,
     category: line.category,
@@ -172,7 +172,7 @@ function view(
   const { next_offset, hint, ...result } = pageRows(rows, { offset: 0, tokens: MAX_TOKENS }, (season_stats) => dropNulls({ ...base, season_stats }) as Output);
   return {
     ...result,
-    ...(next_offset === undefined ? {} : { hint: 'Showing the newest seasons. Pass season or season_type for the others.' }),
+    ...(next_offset === undefined && lines.next_cursor === null ? {} : { truncated: true, hint: 'Showing the newest seasons. Pass season or season_type for the others.' }),
     note: notes(
       !listing?.team_id && 'Statpad has this player on no current roster in the league.',
       rows.length === 0 && `Statpad has no season stats for this player${asked.season ? ` in ${asked.season}` : ''}.`,

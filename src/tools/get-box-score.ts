@@ -43,7 +43,7 @@ interface Line extends z.output<typeof lineSchema> {
 export const getBoxScore = defineTool({
   name: 'get_box_score',
   title: 'Get a box score',
-  description: `Get one game's box score: score by period, team totals and player stat lines grouped by category. Filter with team, a name, abbreviation or id; player, part of a name, ignoring accents; and category, such as ${KNOWN_CATEGORIES.join(', ')}. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Some games have no team totals or score by period, and a note says so.`,
+  description: `Get one game's box score: score by period, team totals and player stat lines grouped by category. Filter with team, a name, abbreviation or id; player, part of a name, ignoring accents; and category, such as ${KNOWN_CATEGORIES.join(', ')}. category narrows the team totals too, which have some categories of their own, such as offense, so leave it out to see them all. With no filter on a big game it returns the top lines of each category, sets truncated and says how to see the rest. In baseball, outs_pitched counts outs, so 17 is 5 2/3 innings. Some games have no team totals or score by period, and a note says so.`,
   input: z.object({
     league: leagueArg,
     game_id: gameIdArg,

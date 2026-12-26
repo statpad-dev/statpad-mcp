@@ -6,7 +6,7 @@ import { dropNulls, TARGET_TOKENS } from '../output.js';
 import { fold } from '../text.js';
 import { DEFAULT_TIME_ZONE, localParts } from '../time.js';
 import { defineTool, leagueArg, outputSchema, teamRefSchema } from './common.js';
-import { nextOffset, notes, offsetArg, pageRows, resolveTeam, teamArg, teamIndex } from './lookup.js';
+import { cursorArg, nextCursor, nextOffset, notes, offsetArg, pageRows, resolveTeam, teamArg, teamIndex } from './lookup.js';
 
 const PAGE = 500;
 const DEFAULT_DAYS = 7;
@@ -23,7 +23,7 @@ const row = z.object({
 export const getTransactions = defineTool({
   name: 'get_transactions',
   title: 'Get transactions',
-  description: `List a league's roster moves, newest first: signings, releases, trades and call-ups in ${ANNOUNCED_TRANSACTION_LEAGUES.join(', ')}; and players joining or leaving a club, as Statpad's rosters show them, in ${DERIVED_TRANSACTION_LEAGUES.join(', ')}. since sets how far back to read, ${DEFAULT_DAYS} days by default.`,
+  description: `List a league's roster moves, newest first: signings, releases, trades and call-ups in ${ANNOUNCED_TRANSACTION_LEAGUES.join(', ')}; and players joining or leaving a club, as Statpad's rosters show them, in ${DERIVED_TRANSACTION_LEAGUES.join(', ')}. since sets how far back to read, ${DEFAULT_DAYS} days by default. A call that can't read up to today returns the oldest part and a next_cursor.`,
   input: z.object({
     league: leagueArg,
     since: z
@@ -33,6 +33,7 @@ export const getTransactions = defineTool({
     team: teamArg.describe('Only moves to or from this team: name, abbreviation or id.'),
     player: z.string().min(1).max(100).optional().describe('Only moves that name this player.'),
     offset: offsetArg,
+    cursor: cursorArg,
   }),
   output: outputSchema({
     league: z.string(),
@@ -41,8 +42,9 @@ export const getTransactions = defineTool({
     count: z.number().describe('How many moves matched, before paging.'),
     transactions: z.array(row),
     next_offset: nextOffset,
+    next_cursor: nextCursor,
   }),
-  async run({ league, since: wantedSince, team: wanted, player, offset }, ctx) {
+  async run({ league, since: wantedSince, team: wanted, player, offset, cursor: start }, ctx) {
     const since = wantedSince ?? localParts(new Date(ctx.now().getTime() - DEFAULT_DAYS * 86_400_000), DEFAULT_TIME_ZONE).date;
     const from = since.includes('T') ? since : `${since}T00:00:00Z`;
     const read = (cursor?: string) =>
@@ -52,10 +54,10 @@ export const getTransactions = defineTool({
         )
         .then((response) => response.data);
     const team = wanted === undefined ? undefined : await resolveTeam(ctx, league, wanted);
-    const [first, teams] = await Promise.all([read(), teamIndex(ctx, league)]);
+    const [first, teams] = await Promise.all([read(start), teamIndex(ctx, league)]);
     const pages = [first];
     while (pages.at(-1)!.next_cursor !== null && ctx.requests < REQUEST_BUDGET) pages.push(await read(pages.at(-1)!.next_cursor!));
-    const cut = pages.at(-1)!.next_cursor !== null;
+    const next_cursor = pages.at(-1)!.next_cursor ?? undefined;
 
     const names = new Map(pages.flatMap((page) => page.players).map((entry) => [entry.id, entry.full_name]));
     const all = pages.flatMap((page) => page.data);
@@ -78,13 +80,15 @@ export const getTransactions = defineTool({
     const result = pageRows(rows, { offset, tokens: TARGET_TOKENS, narrow: 'pass team' }, (transactions) =>
       dropNulls({ league, since, team, count: rows.length, transactions }),
     );
-    const last = all.at(-1)?.announced_at.slice(0, 10);
+    const [oldest, newest] = [all[0], all.at(-1)].map((move) => move?.announced_at.slice(0, 10));
+    const part = start !== undefined || next_cursor !== undefined;
     const note = notes(
       result.note,
-      rows.length === 0 && emptyNote(league, since, wanted !== undefined || player !== undefined, all.length > 0),
-      cut && `One call reads the first ${all.length} moves from since, so this stops at ${last}. Pass since ${last} for later ones.`,
+      rows.length === 0 && part && 'No move in this part matches.',
+      rows.length === 0 && !part && emptyNote(league, since, wanted !== undefined || player !== undefined, all.length > 0),
+      next_cursor && `This covers only ${oldest} to ${newest}, because one call reads ${all.length} moves, from the oldest. For newer moves, pass a later since, or next_cursor as cursor with since ${since} and no offset.`,
     );
-    return { ...result, ...(cut ? { truncated: true } : {}), ...(note ? { note } : {}) };
+    return { ...result, ...(next_cursor ? { truncated: true, next_cursor } : {}), ...(note ? { note } : {}) };
   },
 });
 
