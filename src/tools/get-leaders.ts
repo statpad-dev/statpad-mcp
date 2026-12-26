@@ -109,7 +109,7 @@ export const getLeaders = defineTool({
     if (rank === 0 && !next) {
       const known = SEASON_STATS[sportOf(league) ?? 'football'][category]?.includes(stat);
       const minimum = min_games !== undefined || qualifier !== undefined;
-      if (!known && !minimum) throw unknownStat(league, stat, category);
+      if (!known && !minimum) throw unknownStat(league, stat, `${category}, ${season} ${PHASES[season_type]}`, category);
       return {
         ...base,
         note: notes(
@@ -162,10 +162,10 @@ function categoryOf(league: string, stat: string): string {
   throw new ToolInputError(`${stat} is in more than one category. Pass category as one of these.`, { categories: having });
 }
 
-function unknownStat(league: string, stat: string, category?: string): ToolInputError {
+function unknownStat(league: string, stat: string, asked?: string, category?: string): ToolInputError {
   const sport = sportOf(league);
-  const message = category
-    ? `Statpad has no ${leagueLabel(league)} season stat ${category} ${stat}. Use one of these codes.`
+  const message = asked
+    ? `Statpad has no ${leagueLabel(league)} players for ${stat} (${asked}). If ${stat} isn't a stat code, use one of these.`
     : `${stat} isn't one of the usual ${leagueLabel(league)} season stat codes. Use one of these, or pass category too if you know Statpad has it.`;
   return new ToolInputError(message, {
     stats: sport && (category && SEASON_STATS[sport][category] ? { [category]: SEASON_STATS[sport][category] } : SEASON_STATS[sport]),

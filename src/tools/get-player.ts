@@ -117,7 +117,7 @@ async function readPlayer(
   season_type: PlayerSeasonStats['season_type'] | undefined,
 ): Promise<[Player, PlayerSeasonStatsList]> {
   const path = { league, player_id: id };
-  const query = { limit: 100, ...(season_year ? { season_year } : {}), ...(season_type ? { season_type } : {}) };
+  const query = { limit: 500, ...(season_year ? { season_year } : {}), ...(season_type ? { season_type } : {}) };
   const [profile, stats] = await Promise.all([
     ctx.request((signal) => ctx.statpad.players.getPlayer({ path, signal })),
     ctx.request((signal) => ctx.statpad.players.listPlayerStats({ path, query, signal })),
