@@ -137,7 +137,7 @@ Ask questions in your own words, such as "What's the score of the Bills game?", 
 The server can't read these yet. Its instructions list them, so the agent tells you they're unavailable instead of guessing:
 
 - standings
-- injuries, which Statpad's API has for the NFL, NHL, MLB, NBA and WNBA but the server has no tool for yet
+- injuries, which Statpad's API has for the NFL, NCAAF, NHL, MLB, NBA, NCAAB, WNBA, MLS and NWSL but the server has no tool for yet
 - team rosters, which Statpad's API has for every league but the server has no tool for yet
 - transactions
 - depth charts
