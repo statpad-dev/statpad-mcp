@@ -15,6 +15,7 @@ const row = z.object({
   rank: z.number().describe('Place in the conference, or in the whole league when it is one table. A division filter leaves it as it is.'),
   team: z.string(),
   alias: z.string(),
+  team_id: z.string().optional().describe("Set when another team has the same name and Statpad's team list, which tells them apart, couldn't be read."),
   division: z.string().optional(),
   played: count,
   wins: z.number(),
@@ -63,17 +64,27 @@ export const getStandings = defineTool({
     if (!response || all.length === 0) return { league, groups: [], note: noStandings(league) };
 
     const { groups, note } = narrow(all, league, conference, division);
-    const names = sharesNames(all) ? await fullNames(ctx, league) : undefined;
+    const shared = sharedNames(all);
+    const names = shared.size > 0 ? await fullNames(ctx, league) : undefined;
+    const named = ({ id, row }: GroupTeam): Row => {
+      const team = names?.name(id);
+      if (team) return { ...row, team };
+      return shared.has(row.team) ? { ...row, team_id: id } : row;
+    };
     const { year, updated_at, tournament }: StandingsLayouts = response.data;
     const page = pageRows(groups, { offset, tokens: TARGET_TOKENS, narrow: 'pass one of conferences as conference' }, (shown) => ({
       league,
       season: year,
       tournament,
       updated_at,
-      groups: shown.map(({ name, teams }) => ({ name, teams: teams.map(({ id, row }) => ({ ...row, team: names?.name(id) ?? row.team })) })),
+      groups: shown.map(({ name, teams }) => ({ name, teams: teams.map(named) })),
       conferences: shown.length < groups.length ? groups.map(({ name }) => name) : undefined,
     }));
-    return dropNulls({ ...page, note: notes(page.note, note) });
+    const unnamed = page.groups.some(({ teams }) => teams.some(({ team_id }) => team_id !== undefined));
+    return dropNulls({
+      ...page,
+      note: notes(page.note, note, unnamed && "Teams with a team_id share their name with another team, and Statpad's team list couldn't be read to say which school each is. Call find_teams with the alias, and match the id, before you name one."),
+    });
   },
 });
 
@@ -184,18 +195,23 @@ function pick<T extends { key: string; name: string }>(options: T[], text: strin
   throw new ToolInputError(`"${text}" isn't one ${kind} in these ${leagueLabel(league)} standings. Pass one of ${kind}s.`, { [`${kind}s`]: options.map(({ name }) => name) });
 }
 
-/** Whether two teams in the standings share a name, as the Tigers do in college leagues. */
-function sharesNames(groups: Group[]): boolean {
-  const names = groups.flatMap(({ teams }) => teams.map(({ row }) => row.team));
-  return new Set(names).size < names.length;
+/** The names that more than one team in the standings has, as the Tigers do in college leagues. */
+function sharedNames(groups: Group[]): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { row } of groups.flatMap(({ teams }) => teams)) (seen.has(row.team) ? shared : seen).add(row.team);
+  return shared;
 }
 
-/** The league's teams, whose names have the school or city. The standings are still worth returning without them. */
+/**
+ * The league's teams, whose names have the school or city. The standings are already read, so they
+ * are returned without the names when this fails or the call runs out of time.
+ */
 async function fullNames(ctx: CallContext, league: string): Promise<TeamIndex | undefined> {
   try {
     return await teamIndex(ctx, league);
   } catch (error) {
-    if (ctx.signal.aborted) throw error;
+    if (ctx.signal.aborted && !ctx.timedOut) throw error;
     return undefined;
   }
 }

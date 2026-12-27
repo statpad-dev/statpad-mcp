@@ -1521,6 +1521,10 @@
                     "alias": {
                       "type": "string"
                     },
+                    "team_id": {
+                      "description": "Set when another team has the same name and Statpad's team list, which tells them apart, couldn't be read.",
+                      "type": "string"
+                    },
                     "division": {
                       "type": "string"
                     },

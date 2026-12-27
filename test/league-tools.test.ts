@@ -113,7 +113,7 @@ describe('get_standings in the layouts the SDK has no types for', () => {
 
   it('returns a table for each MLS conference, and one by name', async () => {
     const harness = await open(
-      serve('mls', { soccer_conferences: ['Eastern Conference', 'Western Conference'].map((name) => ({ key: key(name), name, entries: range(15).map(soccerEntry) })) }),
+      serve('mls', { soccer_conferences: ['Eastern Conference', 'Western Conference'].map((name, i) => ({ key: key(name), name, entries: range(15).map((n) => ({ ...soccerEntry(i * 15 + n), rank: n })) })) }),
     );
     const all = await harness.call('get_standings', { league: 'mls' });
     expect(all.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
@@ -237,7 +237,31 @@ describe('get_standings in the layouts the SDK has no types for', () => {
     await h?.close();
     const without = await (await open(serve('ncaaf', body))).call('get_standings', { league: 'ncaaf' });
     expect(without.isError).toBe(false);
-    expect(without.json.groups[0].teams.map((team: { team: string }) => team.team)).toEqual(['Tigers', 'Tigers']);
+    expect(without.json.groups[0].teams).toMatchObject([{ team: 'Tigers', team_id: 'sec-1' }, { team: 'Tigers', team_id: 'sec-2' }]);
+    expect(without.json.note).toContain('find_teams');
+  });
+
+  it('marks only the teams a partial team list leaves ambiguous', async () => {
+    const body = { conference_tables: [{ key: 'southeastern', name: 'Southeastern Conference', entries: [entry('sec', 1, 'Tigers'), entry('sec', 2, 'Tigers'), entry('sec', 3, 'Gators')] }] };
+    const auburn = [{ id: 'sec-1', alias: 'AUB', market: 'Auburn', name: 'Tigers', league: 'ncaaf' }];
+    const result = await (await open(serve('ncaaf', body, auburn))).call('get_standings', { league: 'ncaaf' });
+    const teams = result.json.groups[0].teams;
+    expect(teams.map((team: { team: string; team_id?: string }) => [team.team, team.team_id])).toEqual([['Auburn Tigers', undefined], ['Tigers', 'sec-2'], ['Gators', undefined]]);
+  });
+
+  it('returns the standings when the team list never answers', async () => {
+    const body = { conference_tables: [{ key: 'southeastern', name: 'Southeastern Conference', entries: [entry('sec', 1, 'Tigers'), entry('sec', 2, 'Tigers')] }] };
+    const harness = await open({
+      timeoutMs: 300,
+      override: (url, request) =>
+        url.pathname.endsWith('/teams')
+          ? new Promise<Response>((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true }))
+          : serve('ncaaf', body).override!(url, request),
+    });
+    const result = await harness.call('get_standings', { league: 'ncaaf' });
+    expect(result.isError).toBe(false);
+    expect(result.json.groups[0].teams).toHaveLength(2);
+    expect(result.json.note).toContain("couldn't be read");
   });
 });
 
