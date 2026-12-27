@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { LEAGUES } from '../src/coverage.js';
 import { MAX_TOKENS, TARGET_TOKENS } from '../src/output.js';
 import { forgetTeams } from '../src/tools/lookup.js';
 import { connect, type Harness, type HarnessOptions } from './helpers/harness.js';
@@ -41,17 +42,202 @@ describe('get_standings', () => {
     expect(table[0].teams[0]).toMatchObject({ rank: 1, team: 'Arsenal', draws: 4, points: 37 });
   });
 
-  it('turns a spoken conference or division into its key', async () => {
-    const result = await (await open()).call('get_standings', { league: 'nfl', conference: 'AFC', division: 'AFC East' });
-    expect(query(result.requests[0]!)).toEqual({ conference: 'afc', division: 'afc-east' });
+  it.each([
+    ['nfl', { conference: 'AFC', division: 'AFC East' }, 'American Football Conference', 4],
+    ['nfl', { conference: 'American Football Conference' }, 'American Football Conference', 16],
+    ['nfl', { division: 'nfc-north' }, 'National Football Conference', 4],
+    ['nhl', { conference: 'eastern' }, 'Eastern Conference', 16],
+    ['nhl', { conference: 'East', division: 'Metropolitan Division' }, 'Eastern Conference', 8],
+  ])('narrows %s to %o', async (league, args, name, teams) => {
+    const result = await (await open()).call('get_standings', { league, ...args });
+    expect(result.json.groups).toHaveLength(1);
+    expect(result.json.groups[0].name).toBe(name);
+    expect(result.json.groups[0].teams).toHaveLength(teams);
+    expect(result.json.note).toBeUndefined();
   });
 
-  it('says which leagues have standings when this one has none', async () => {
-    const result = await (await open()).call('get_standings', { league: 'ncaaf' });
-    expect(result.isError).toBe(false);
-    expect(result.json.groups).toEqual([]);
-    expect(result.json.note).toContain("doesn't have NCAA football standings");
-    expect(result.json.note).toContain('Bundesliga');
+  it('lists the conferences or divisions when a filter matches none', async () => {
+    const harness = await open();
+    const conference = await harness.call('get_standings', { league: 'nfl', conference: 'eastern' });
+    expect(conference.isError).toBe(true);
+    expect(conference.json).toMatchObject({ error: 'invalid_argument', conferences: ['American Football Conference', 'National Football Conference'] });
+    const division = await harness.call('get_standings', { league: 'nfl', conference: 'afc', division: 'NFC East' });
+    expect(division.isError).toBe(true);
+    expect(division.json.divisions.sort()).toEqual(['AFC East', 'AFC North', 'AFC South', 'AFC West']);
+  });
+
+  it('returns the whole soccer table when a filter has no use there', async () => {
+    const result = await (await open()).call('get_standings', { league: 'epl', conference: 'eastern', division: 'north' });
+    expect(result.json.groups[0].teams).toHaveLength(20);
+    expect(result.json.note).toContain("aren't split into conferences or divisions");
+  });
+
+  describe.each(['Standings are not available for this league.', 'No standings for this one.'])('when the API answers 404 with "%s"', (detail) => {
+    it.each(['ncaaf', 'ncaab', 'mlb', 'wnba', 'ligue1', 'ligamx', 'ucl', 'uel', 'nwsl', 'mls'])('says %s has no standings yet', async (league) => {
+      const harness = await open({ override: () => problem(404, 'not_found', detail) });
+      const result = await harness.call('get_standings', { league, conference: 'eastern' });
+      expect(result.isError).toBe(false);
+      expect(result.json.groups).toEqual([]);
+      expect(result.json.note).toContain(`no ${LEAGUES[league]!.label} standings yet`);
+      expect(result.requests).toHaveLength(1);
+    });
+  });
+
+  it("doesn't take a league the key can't read for one without standings", async () => {
+    const result = await (await open()).call('get_standings', { league: 'eredivisie' });
+    expect(result.isError).toBe(true);
+  });
+});
+
+describe('get_standings in the layouts the SDK has no types for', () => {
+  const soccerEntry = (n: number) => ({
+    team_id: `team-${n}`, alias: `T${n}`, name: `Team ${n} FC`, games_played: 34, wins: 20, draws: 8, losses: 6, points: 68, goals_for: 61, goals_against: 38, goal_difference: 23, rank: n,
+  });
+  const entry = (conference: string, rank: number, name = `${conference} ${rank}`) => ({
+    team_id: `${conference}-${rank}`, alias: `A${rank}`, name, rank, wins: 11, losses: 1, win_percent: 11 / 12, conference_wins: 8, conference_losses: 1,
+  });
+  const range = (length: number) => Array.from({ length }, (_, i) => i + 1);
+  const key = (name: string) => name.toLowerCase().replace(/ conference$/, '').replaceAll(' ', '-');
+  const serve = (league: string, body: object, teams?: object[]): HarnessOptions => ({
+    override: (url) => {
+      if (url.pathname === `/v1/${league}/standings`) return json({ league, year: 2026, updated_at: '2026-12-28T12:00:00Z', conferences: [], ...body });
+      if (url.pathname === `/v1/${league}/teams`) return teams ? json({ data: teams, next_cursor: null }) : problem(503, 'unavailable', 'Try later.');
+      return undefined;
+    },
+  });
+  const tables = (sizes: Record<string, number>) => Object.entries(sizes).map(([name, teams]) => ({ key: key(name), name, entries: range(teams).map((rank) => entry(name, rank)) }));
+  const FBS = {
+    'American Conference': 14, 'Atlantic Coast Conference': 17, 'Big 12 Conference': 16, 'Big Ten Conference': 18, 'Conference USA': 10, 'FBS Independents': 2,
+    'Mid-American Conference': 13, 'Mountain West Conference': 10, 'Pac-12 Conference': 8, 'Southeastern Conference': 16, 'Sun Belt Conference': 14,
+  };
+
+  it('returns a table for each MLS conference, and one by name', async () => {
+    const harness = await open(
+      serve('mls', { soccer_conferences: ['Eastern Conference', 'Western Conference'].map((name) => ({ key: key(name), name, entries: range(15).map(soccerEntry) })) }),
+    );
+    const all = await harness.call('get_standings', { league: 'mls' });
+    expect(all.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(all.json.groups.map((group: { name: string; teams: unknown[] }) => [group.name, group.teams.length])).toEqual([['Eastern Conference', 15], ['Western Conference', 15]]);
+    expect(all.json.groups[0].teams[0]).toEqual({
+      rank: 1, team: 'Team 1 FC', alias: 'T1', played: 34, wins: 20, draws: 8, losses: 6, goals_for: 61, goals_against: 38, goal_difference: 23, points: 68,
+    });
+    const west = await harness.call('get_standings', { league: 'mls', conference: 'West', division: 'north' });
+    expect(west.json.groups.map((group: { name: string }) => group.name)).toEqual(['Western Conference']);
+    expect(west.json.note).toContain("aren't split into divisions");
+  });
+
+  it('names the Liga MX tournament', async () => {
+    const result = await (await open(serve('ligamx', { tournament: 'clausura', table: range(18).map(soccerEntry) }))).call('get_standings', { league: 'ligamx' });
+    expect(result.json).toMatchObject({ tournament: 'clausura', groups: [{ name: 'Liga MX' }] });
+    expect(result.json.groups[0].teams).toHaveLength(18);
+  });
+
+  it('returns a 36-team league phase in one result', async () => {
+    const result = await (await open(serve('ucl', { table: range(36).map(soccerEntry) }))).call('get_standings', { league: 'ucl' });
+    expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(result.json.groups[0].teams).toHaveLength(36);
+  });
+
+  it('returns MLB by league and division, without ties', async () => {
+    const conferences = [['al', 'American League'], ['nl', 'National League']].map(([short, name]) => ({
+      key: short, name,
+      entries: ['Central', 'East', 'West'].flatMap((division, d) =>
+        range(5).map((n) => ({
+          team_id: `${short}-${d}-${n}`, alias: 'BOS', name: `${short} ${division} ${n}`, division: `${name} ${division}`, division_key: `${short}-${division.toLowerCase()}`,
+          seed: d * 5 + n, wins: 90, losses: 72, ties: 0, win_percent: 0.5555555, division_games_behind: 1.5,
+        })),
+      ),
+    }));
+    const harness = await open(serve('mlb', { conferences }));
+    const all = await harness.call('get_standings', { league: 'mlb' });
+    expect(all.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(all.json.groups.map((group: { teams: unknown[] }) => group.teams.length)).toEqual([15, 15]);
+    expect(all.json.groups[0].teams[0]).toEqual({
+      rank: 1, team: 'al Central 1', alias: 'BOS', division: 'American League Central', wins: 90, losses: 72, win_percent: 0.556, division_games_behind: 1.5,
+    });
+    for (const args of [{ division: 'AL East' }, { division: 'American League East' }, { conference: 'American League', division: 'al-east' }]) {
+      const east = await harness.call('get_standings', { league: 'mlb', ...args });
+      expect(east.json.groups.map((group: { name: string; teams: unknown[] }) => [group.name, group.teams.length])).toEqual([['American League', 5]]);
+    }
+  });
+
+  it('returns the WNBA with conference records', async () => {
+    const harness = await open(serve('wnba', { conference_tables: tables({ 'Eastern Conference': 7, 'Western Conference': 8 }) }));
+    const result = await harness.call('get_standings', { league: 'wnba' });
+    expect(result.requests).toHaveLength(1);
+    expect(result.json.groups.map((group: { teams: unknown[] }) => group.teams.length)).toEqual([7, 8]);
+    expect(result.json.groups[0].teams[0]).toEqual({
+      rank: 1, team: 'Eastern Conference 1', alias: 'A1', wins: 11, losses: 1, win_percent: 0.917, conference_wins: 8, conference_losses: 1,
+    });
+  });
+
+  it('pages college football by whole conferences, listing them all', async () => {
+    const harness = await open(serve('ncaaf', { conference_tables: tables(FBS) }));
+    const seen: string[] = [];
+    let offset: number | undefined = 0;
+    while (offset !== undefined) {
+      const result: Awaited<ReturnType<Harness['call']>> = await harness.call('get_standings', { league: 'ncaaf', offset });
+      expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+      expect(result.json.conferences).toEqual(Object.keys(FBS));
+      for (const group of result.json.groups) {
+        expect(group.teams).toHaveLength(FBS[group.name as keyof typeof FBS]);
+        seen.push(group.name);
+      }
+      offset = result.json.next_offset;
+    }
+    expect(seen).toEqual(Object.keys(FBS));
+  });
+
+  it("fits a league of 365 teams, with full names, in the call's requests and size", async () => {
+    const names = range(32).map((n) => `Southwestern Athletic ${n} Conference`);
+    const conference_tables = tables(Object.fromEntries(names.map((name, i) => [name, i < 13 ? 12 : 11])));
+    for (const { entries } of conference_tables) for (const row of entries) row.name = 'Golden Eagles';
+    const teams = conference_tables.flatMap(({ entries }) => entries.map(({ team_id: id, alias }) => ({ id, alias, league: 'ncaab', market: 'Tennessee Technological', name: 'Golden Eagles' })));
+    const harness = await open({
+      override: (url) => {
+        if (url.pathname.endsWith('/standings')) return json({ league: 'ncaab', year: 2026, updated_at: '2026-12-28T12:00:00Z', conferences: [], conference_tables });
+        return url.searchParams.has('cursor') ? json({ data: teams.slice(200), next_cursor: null }) : json({ data: teams.slice(0, 200), next_cursor: 'more' });
+      },
+    });
+    const result = await harness.call('get_standings', { league: 'ncaab' });
+    expect(result.requests).toHaveLength(3);
+    expect(result.tokens).toBeLessThanOrEqual(TARGET_TOKENS);
+    expect(result.json.groups.length).toBeGreaterThan(1);
+    expect(result.json.groups[0].teams[0].team).toBe('Tennessee Technological Golden Eagles');
+    expect(result.json.conferences).toEqual(names);
+    expect(result.json.hint).toContain('of 32');
+  });
+
+  it.each([
+    ['SEC', 'Southeastern Conference'],
+    ['ACC', 'Atlantic Coast Conference'],
+    ['Big 10', 'Big Ten Conference'],
+    ['big-ten', 'Big Ten Conference'],
+    ['Big Ten Conference', 'Big Ten Conference'],
+    ['Independents', 'FBS Independents'],
+    ['MAC', 'Mid-American Conference'],
+    ['Pac-12', 'Pac-12 Conference'],
+  ])('finds the college conference people call %s', async (conference, name) => {
+    const result = await (await open(serve('ncaaf', { conference_tables: tables(FBS) }))).call('get_standings', { league: 'ncaaf', conference });
+    expect(result.json.groups.map((group: { name: string }) => group.name)).toEqual([name]);
+    expect(result.json.conferences).toBeUndefined();
+  });
+
+  it('asks which conference when a name could be several', async () => {
+    const result = await (await open(serve('ncaaf', { conference_tables: tables(FBS) }))).call('get_standings', { league: 'ncaaf', conference: 'Big' });
+    expect(result.isError).toBe(true);
+    expect(result.json.conferences).toEqual(Object.keys(FBS));
+  });
+
+  it('gives the school when teams share a nickname, and keeps the standings when it cannot', async () => {
+    const body = { conference_tables: [{ key: 'southeastern', name: 'Southeastern Conference', entries: [entry('sec', 1, 'Tigers'), entry('sec', 2, 'Tigers')] }] };
+    const teams = [['Auburn', 1], ['LSU', 2]].map(([market, rank]) => ({ id: `sec-${rank}`, alias: 'X', market, name: 'Tigers', league: 'ncaaf' }));
+    const named = await (await open(serve('ncaaf', body, teams))).call('get_standings', { league: 'ncaaf' });
+    expect(named.json.groups[0].teams.map((team: { team: string }) => team.team)).toEqual(['Auburn Tigers', 'LSU Tigers']);
+    await h?.close();
+    const without = await (await open(serve('ncaaf', body))).call('get_standings', { league: 'ncaaf' });
+    expect(without.isError).toBe(false);
+    expect(without.json.groups[0].teams.map((team: { team: string }) => team.team)).toEqual(['Tigers', 'Tigers']);
   });
 });
 

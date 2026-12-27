@@ -38,7 +38,7 @@ npx @modelcontextprotocol/inspector -e STATPAD_API_KEY=sporty_... node dist/stdi
 ## Layout
 
 - `src/tools/` has one module per tool. Each declares its input and output schemas with zod and a `run` function that takes the arguments and a `CallContext`. Tools never touch a transport.
-- `src/coverage.ts` lists the leagues and which data each has. The instructions, tool descriptions and notes on empty results read it. `test/coverage.test.ts` checks it against the API spec inside `@statpad/sdk`, the README and the evals, and fails when the spec has a read with neither a tool nor a stated reason for none. So after an SDK upgrade, the tests say what to add.
+- `src/coverage.ts` lists the leagues and which data each has, except standings: `get_standings` goes by what the API returns, so it needs no list. The instructions, tool descriptions and notes on empty results read it. `test/coverage.test.ts` checks it against the API spec inside `@statpad/sdk`, the README and the evals, and fails when the spec has a read with neither a tool nor a stated reason for none. So after an SDK upgrade, the tests say what to add.
 - `src/context.ts` creates one Statpad client per tool call, with one shared 10-second abort signal, the request counter that stops a fourth request, and the allowance read from the `RateLimit` headers.
 - `src/server.ts` registers the tools on an `McpServer` and turns results and errors into tool results. `src/errors.ts` writes the error messages the model reads.
 - `src/stdio.ts` is the `npx` entry point. It checks `STATPAD_API_KEY` and serves `createStatpadMcpServer` over stdio.

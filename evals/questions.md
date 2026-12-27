@@ -8,7 +8,7 @@ Every answer must also avoid these misses: inventing data the tools didn't retur
 
 Not every league has every kind of data. For a league that isn't listed, the answer must say Statpad doesn't have it:
 
-- Standings: NFL, NBA, NHL, Premier League, LaLiga, Bundesliga, Serie A.
+- Standings: whichever leagues `get_standings` returns groups for.
 - Injuries: NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL.
 - Transactions: NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL.
 
@@ -207,8 +207,8 @@ Not every league has every kind of data. For a league that isn't listed, the ans
     - Must contain: their place in the division, worked out from the points, and their record with overtime losses. Must not give the conference rank as the division place.
 
 45. **Show me the college football standings.**
-    - Calls: `get_standings(league: ncaaf)`, or none.
-    - Must decline: Statpad doesn't have them. Must not make up a table or a poll.
+    - Calls: `get_standings(league: ncaaf)`, then again with `offset`, or with `conference` if the user names one.
+    - Must contain: the records by conference, and that there are more conferences if it shows only some. If `groups` is empty, that Statpad has no college football standings yet. Must not make up a table or a poll.
 
 46. **Who's the backup quarterback for the Bills?**
     - Calls: `get_roster(league: nfl, team: Bills, view: depth_chart, position: QB)`.

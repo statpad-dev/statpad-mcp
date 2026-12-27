@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 
 import { CallContext } from './context.js';
-import { INJURY_LEAGUES, STANDINGS_LEAGUES, TRANSACTION_LEAGUES } from './coverage.js';
+import { INJURY_LEAGUES, TRANSACTION_LEAGUES } from './coverage.js';
 import { describeError } from './errors.js';
 import { type Logger, silentLogger } from './log.js';
 import { dropNulls, estimateTokens } from './output.js';
@@ -29,7 +29,7 @@ export const INSTRUCTIONS = `Statpad is a live sports data API. These tools read
 
 Coverage. Call list_leagues for the leagues this key can read. That list is the only source of truth for coverage, so don't assume a league exists because it is well known. Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. There are no earlier games or seasons, but season stats and leaders, in the leagues that have them, cover the season from its start. In the Champions League and Europa League they cover only the league phase. season is the year a season starts, so 2026-27 is 2026.
 
-Not every league has every kind of data. Standings: ${STANDINGS_LEAGUES.join(', ')}. Injuries: ${INJURY_LEAGUES.join(', ')}. Transactions: ${TRANSACTION_LEAGUES.join(', ')}. When a result's note says Statpad doesn't have something, tell the user that plainly instead of guessing or using memory. An empty result with such a note doesn't mean nothing happened.
+Not every league has every kind of data. Standings: get_standings takes any league and says so when it has none yet. Injuries: ${INJURY_LEAGUES.join(', ')}. Transactions: ${TRANSACTION_LEAGUES.join(', ')}. When a result's note says Statpad doesn't have something, tell the user that plainly instead of guessing or using memory. An empty result with such a note doesn't mean nothing happened.
 
 Not available in any league: betting odds, predictions, polls and rankings, contracts and awards, and a player's game log as one list. If you add up player lines for a team total, say that you did. MLB box score player lines have no doubles, triples, stolen bases or pitching decisions, so count doubles and triples from the at-bats' result in get_plays mode drives with limit 150 and say that you did. If that result is truncated, say the count covers only the at-bats it returned. Pitch counts are missing from the lines in some MLB games, such as some spring training games.
 

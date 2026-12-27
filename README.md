@@ -127,7 +127,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `get_game` | One game's status, score and live situation, such as period, clock, possession, down and distance, or the count, outs and runners on base, with the time Statpad last updated it, and the weather forecast for a game at an outdoor US venue. |
 | `get_box_score` | One game's score by period, team totals and player stat lines, filtered by team, player or category. |
 | `get_plays` | The latest plays, the scoring plays, or the drives or at-bats, and what changed since an earlier call. |
-| `get_standings` | A league's regular-season standings, by conference and division where it has them, or the soccer table. |
+| `get_standings` | A league's regular-season standings, by conference and division where it has them, or as one table. |
 | `get_roster` | A team's roster today or on an earlier day, its depth chart, or the players in one game, with starters where the league marks them. |
 | `get_injuries` | Open injuries in a league, on a team or for a player, with status, injury and expected return where known. |
 | `get_transactions` | Signings, releases, trades and other roster moves, newest first, for a league, team or player. |
@@ -144,7 +144,7 @@ Every league has schedules, box scores for the games Statpad has collected, and 
 
 | Data | Leagues |
 | --- | --- |
-| Standings | NFL, NBA, NHL, Premier League, LaLiga, Bundesliga, Serie A |
+| Standings | Varies. The tool says so when a league has none yet |
 | Injuries | NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL |
 | Transactions | NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL |
 

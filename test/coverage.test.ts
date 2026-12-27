@@ -8,7 +8,6 @@ import {
   INJURY_LEAGUES,
   leagueLabel,
   LEAGUES,
-  STANDINGS_LEAGUES,
   TRANSACTION_LEAGUES,
 } from '../src/coverage.js';
 import { INSTRUCTIONS } from '../src/server.js';
@@ -73,10 +72,6 @@ describe('coverage against the API spec', () => {
     for (const tool of Object.values(READ_BY)) expect(names).toContain(tool);
   });
 
-  it('lists the leagues with standings', () => {
-    expect([...STANDINGS_LEAGUES].sort()).toEqual(named(description('getStandings')));
-  });
-
   it('lists the leagues with injuries', () => {
     expect([...INJURY_LEAGUES].sort()).toEqual(named(description('listInjuries')));
   });
@@ -88,7 +83,6 @@ describe('coverage against the API spec', () => {
 
 describe('what the server says it covers', () => {
   const lists: [string, string[]][] = [
-    ['Standings', STANDINGS_LEAGUES],
     ['Injuries', INJURY_LEAGUES],
     ['Transactions', TRANSACTION_LEAGUES],
   ];
@@ -98,6 +92,13 @@ describe('what the server says it covers', () => {
     expect(INSTRUCTIONS).toContain(`${name}: ${leagues.join(', ')}.`);
     expect(read('README.md')).toContain(`| ${name} | ${labels} |`);
     expect(read('evals/questions.md')).toContain(`- ${name}: ${labels}.`);
+  });
+
+  it('leaves which leagues have standings to the API', () => {
+    const tool = TOOLS.find(({ name }) => name === 'get_standings')!;
+    expect(named(tool.description)).toEqual([]);
+    expect(INSTRUCTIONS).toContain('Standings: get_standings takes any league and says so when it has none yet.');
+    expect(read('README.md')).toContain('| Standings | Varies. The tool says so when a league has none yet |');
   });
 
   it('names every league in the README', () => {
