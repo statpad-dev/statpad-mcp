@@ -33,8 +33,6 @@ export const LEAGUES: Record<string, LeagueInfo> = {
   nwsl: { label: 'NWSL', sport: 'soccer', calendarYear: true },
 };
 
-export const STANDINGS_LEAGUES = ['nfl', 'nba', 'nhl', 'epl', 'laliga', 'bundesliga', 'seriea'];
-
 export const INJURY_LEAGUES = ['nfl', 'ncaaf', 'nba', 'ncaab', 'wnba', 'mlb', 'nhl', 'mls', 'nwsl'];
 
 /** Leagues with announced transactions. */
