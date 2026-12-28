@@ -1165,6 +1165,7 @@
                 "type": "string"
               },
               "clock": {
+                "description": "Time left in the period, or the minute in soccer. NBA and WNBA plays can show tenths in the last minute, as in 0:46.4.",
                 "type": "string"
               },
               "team": {
@@ -1189,6 +1190,10 @@
               "scoring_team": {
                 "description": "The team the points went to, set only when it isn't team, as on a pick-six or a safety.",
                 "type": "string"
+              },
+              "team_heave": {
+                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total.",
+                "type": "boolean"
               }
             },
             "additionalProperties": false

@@ -430,6 +430,21 @@ describe('get_plays', () => {
     expect(result.requests).toHaveLength(2);
   });
 
+  it('marks a team heave and shows tenths in the last minute of a basketball period', async () => {
+    const plays = fixture<{ data: Play[] }>('nba-bucks-at-knicks/plays.json').data;
+    const last = plays.length - 1;
+    const at = (index: number, clock: number, extra: object) => {
+      plays[index] = { ...plays[index]!, clock_seconds: clock, basketball: { ...plays[index]!.basketball!, ...extra } } as Play;
+    };
+    at(last - 3, 47, { is_team_heave: false, clock_seconds_exact: 46.4 });
+    at(last - 2, 6, { is_team_heave: null, clock_seconds_exact: 5 });
+    at(last - 1, 1, { is_team_heave: true, clock_seconds_exact: 0.2 });
+    at(last, 0, { is_team_heave: null, clock_seconds_exact: null });
+    const result = await (await open({ plays })).call('get_plays', { league: 'nba', game_id: NBA_GAME, limit: 4 });
+    expect(result.json.plays.map((play: { clock: string }) => play.clock)).toEqual(['0:46.4', '0:05.0', '0:00.2', '0:00']);
+    expect(result.json.plays.map((play: { team_heave?: boolean }) => play.team_heave)).toEqual([undefined, undefined, true, undefined]);
+  });
+
   it('returns the scoring plays of a basketball game, trimmed to fit', async () => {
     const result = await (await open()).call('get_plays', { league: 'nba', game_id: NBA_GAME, mode: 'scoring' });
     expect(result.json.count).toBe(99);
