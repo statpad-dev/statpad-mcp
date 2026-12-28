@@ -44,6 +44,11 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
+/** Seconds to the tenth in a period's last minute as a game clock, such as 0:46.4. */
+export function formatExactClock(seconds: number): string {
+  return `0:${seconds.toFixed(1).padStart(4, '0')}`;
+}
+
 export function formatDuration(seconds: number): string {
   const units: [number, string][] = [
     [86_400, 'day'],

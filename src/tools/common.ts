@@ -5,7 +5,7 @@ import { type CallContext, REQUEST_BUDGET, ToolInputError } from '../context.js'
 import { dropNulls } from '../output.js';
 import { TeamIndex, type TeamRef, teamRef } from '../teams.js';
 import { fold } from '../text.js';
-import { formatClock } from '../time.js';
+import { formatClock, formatExactClock } from '../time.js';
 
 export interface Tool<I extends z.ZodObject = z.ZodObject, O extends z.ZodObject = z.ZodObject> {
   name: string;
@@ -75,7 +75,7 @@ export const playSchema = z.object({
   op: z.enum(['upsert', 'delete']).optional(),
   period: z.number().optional(),
   period_half: z.string().optional().describe('top or bottom of the inning in baseball.'),
-  clock: z.string().optional(),
+  clock: z.string().optional().describe('Time left in the period, or the minute in soccer. NBA and WNBA plays can show tenths in the last minute, as in 0:46.4.'),
   team: z.string().optional(),
   type: z.string().optional(),
   description: z.string().optional(),
@@ -86,6 +86,10 @@ export const playSchema = z.object({
     .optional()
     .describe("Points the play scored. A football touchdown's include the try when the feed files it in the same play: 7 after a made kick, 8 after a two-point conversion, 6 when the try failed."),
   scoring_team: z.string().optional().describe("The team the points went to, set only when it isn't team, as on a pick-six or a safety."),
+  team_heave: z
+    .boolean()
+    .optional()
+    .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total."),
 });
 
 export type PlayView = z.output<typeof playSchema>;
@@ -237,7 +241,13 @@ export function playView(play: Play, teams: TeamIndex): PlayView {
     home_score: play.home_score ?? undefined,
     points: play.is_scoring ? (play.points ?? undefined) : undefined,
     scoring_team: scoringTeam(play, teams),
+    team_heave: basketballExtras(play).is_team_heave || undefined,
   });
+}
+
+/** The basketball fields `@statpad/sdk` 0.4.0's types don't have yet. */
+function basketballExtras(play: Play): { is_team_heave?: boolean | null; clock_seconds_exact?: number | null } {
+  return (play.basketball ?? {}) as { is_team_heave?: boolean | null; clock_seconds_exact?: number | null };
 }
 
 /** The team a football play's points went to, when Statpad says it isn't the team with the ball. */
@@ -252,5 +262,7 @@ function playClock(play: Play): string | undefined {
     if (minute === null) return undefined;
     return added ? `${minute}+${added}'` : `${minute}'`;
   }
+  const exact = basketballExtras(play).clock_seconds_exact;
+  if (typeof exact === 'number') return formatExactClock(exact);
   return play.clock_seconds === null ? undefined : formatClock(play.clock_seconds);
 }
