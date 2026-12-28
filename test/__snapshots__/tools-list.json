@@ -1028,7 +1028,7 @@
   {
     "name": "get_plays",
     "title": "Get plays",
-    "description": "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result and runs batted in, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
+    "description": "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result and runs batted in, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Football plays also say what the snap was: how a pass ended, its depth and direction, a run's direction and gap, and shotgun, each left out when the text doesn't say. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1194,6 +1194,34 @@
               "team_heave": {
                 "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total.",
                 "type": "boolean"
+              },
+              "pass_result": {
+                "description": "NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. Nothing was thrown on a sack, so leave sacks out of completion rates.",
+                "type": "string"
+              },
+              "pass_depth": {
+                "description": "short or deep, as the official scorer calls the throw. It isn't a fixed distance.",
+                "type": "string"
+              },
+              "pass_direction": {
+                "description": "left, middle or right, as the offense faces.",
+                "type": "string"
+              },
+              "air_yards": {
+                "description": "How far past the line of scrimmage a completed pass was caught, negative behind it.",
+                "type": "number"
+              },
+              "rush_direction": {
+                "description": "left, middle or right, as the offense faces. Scrambles are runs.",
+                "type": "string"
+              },
+              "rush_gap": {
+                "description": "NFL: the lineman a run to the left or right went by: end, tackle or guard.",
+                "type": "string"
+              },
+              "snap_alignment": {
+                "description": "shotgun when the play text says so. When it's missing the text doesn't say how the offense lined up: that doesn't mean under center.",
+                "type": "string"
               }
             },
             "additionalProperties": false

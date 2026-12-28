@@ -430,6 +430,20 @@ describe('get_plays', () => {
     expect(result.requests).toHaveLength(2);
   });
 
+  it('says what a football snap was, and keeps 50 plays that all do within the hard cap', async () => {
+    const plays = fixture<{ data: Play[] }>('nfl-bills-at-vikings/plays.json').data;
+    const pass = { pass_result: 'complete', pass_depth: 'short', pass_direction: 'middle', air_yards: -3, rush_direction: null, rush_gap: null, snap_alignment: 'shotgun' };
+    const run = { pass_result: null, pass_depth: null, pass_direction: null, air_yards: null, rush_direction: 'left', rush_gap: 'guard', snap_alignment: null };
+    const withAction = plays.map((play, index) => ({ ...play, football: { ...play.football!, ...(index === plays.length - 1 ? run : pass) } }) as Play);
+    const result = await (await open({ plays: withAction })).call('get_plays', { league: 'nfl', game_id: NFL_GAME, limit: 50 });
+    expect(result.json.plays).toHaveLength(50);
+    expect(result.tokens).toBeLessThanOrEqual(MAX_TOKENS);
+    expect(result.json.plays.at(-2)).toMatchObject({ pass_result: 'complete', pass_depth: 'short', pass_direction: 'middle', air_yards: -3, snap_alignment: 'shotgun' });
+    const last = result.json.plays.at(-1);
+    expect(last).toMatchObject({ rush_direction: 'left', rush_gap: 'guard' });
+    for (const field of ['pass_result', 'pass_depth', 'pass_direction', 'air_yards', 'snap_alignment']) expect(last).not.toHaveProperty(field);
+  });
+
   it('marks a team heave and shows tenths in the last minute of a basketball period', async () => {
     const plays = fixture<{ data: Play[] }>('nba-bucks-at-knicks/plays.json').data;
     const last = plays.length - 1;
