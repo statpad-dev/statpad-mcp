@@ -126,8 +126,8 @@ describe('remote entry over Streamable HTTP', () => {
     }
 
     const inQuery = await required(initialize({}, `${http}?api_key=${TEST_KEY}`));
-    expect(inQuery.status).toBe(400);
-    expect(JSON.stringify(await inQuery.json())).toContain('revoke the key');
+    expect(inQuery.status).toBe(403);
+    expect(JSON.stringify(await inQuery.json())).toMatch(/Use https:.* revoke the key/);
   });
 });
 
