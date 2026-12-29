@@ -102,7 +102,7 @@ export const playSchema = z.object({
   snap_alignment: z
     .string()
     .optional()
-    .describe("shotgun when the play text says so. When it's missing the text doesn't say how the offense lined up: that doesn't mean under center."),
+    .describe("shotgun when the play text says so. When it's missing, the text doesn't say how the offense lined up or a penalty wiped out the play: that doesn't mean under center."),
 });
 
 export type PlayView = z.output<typeof playSchema>;
