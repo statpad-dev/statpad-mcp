@@ -109,6 +109,22 @@ describe('remote entry over Streamable HTTP', () => {
       expect(stub.requests).toHaveLength(0);
     });
   }
+
+  it('serves plain HTTP unless https is required', async () => {
+    const http = ENDPOINT.replace('https:', 'http:');
+    const authorized = { Authorization: `Bearer ${TEST_KEY}` };
+    expect((await serve().handler(initialize(authorized, http))).status).toBe(200);
+
+    const required = createStatpadHttpHandler({ fetch: createStub().fetch, requireHttps: true });
+    expect((await required(initialize(authorized))).status).toBe(200);
+    for (const request of [initialize(authorized, http), initialize({}, http), initialize({}, `${http}?api_key=${TEST_KEY}`)]) {
+      const response = await required(request);
+      expect(response.status).toBe(403);
+      const body = JSON.stringify(await response.json());
+      expect(body).toContain('Use https:// instead.');
+      expect(body).not.toContain(TEST_KEY);
+    }
+  });
 });
 
 describe('remote entry with a token exchange', () => {

@@ -24,6 +24,8 @@ export interface StatpadHttpOptions {
    * its WWW-Authenticate challenge, so a client can find where to sign in.
    */
   resourceMetadata?: string;
+  /** Answers 403 to a request sent over plain HTTP, whatever it carries. @default false */
+  requireHttps?: boolean;
 }
 
 /** The API key an exchanged token stands for. */
@@ -72,7 +74,14 @@ export function createStatpadHttpHandler(options: StatpadHttpOptions = {}): Stat
   );
 
   return async (request) => {
-    if (hasCredentialInQuery(new URL(request.url))) {
+    const url = new URL(request.url);
+    if (options.requireHttps && url.protocol === 'http:') {
+      return json(403, {
+        error: 'invalid_request',
+        error_description: "This request used http://, which doesn't protect your credentials on the way. Use https:// instead.",
+      });
+    }
+    if (hasCredentialInQuery(url)) {
       return json(400, {
         error: 'invalid_request',
         error_description:
