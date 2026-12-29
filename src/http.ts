@@ -24,7 +24,7 @@ export interface StatpadHttpOptions {
    * its WWW-Authenticate challenge, so a client can find where to sign in.
    */
   resourceMetadata?: string;
-  /** Answers 403 to a request sent over plain HTTP, whatever it carries. @default false */
+  /** Refuses requests sent over plain HTTP before reading their credential. @default false */
   requireHttps?: boolean;
 }
 
@@ -75,17 +75,17 @@ export function createStatpadHttpHandler(options: StatpadHttpOptions = {}): Stat
 
   return async (request) => {
     const url = new URL(request.url);
-    if (options.requireHttps && url.protocol === 'http:') {
-      return json(403, {
-        error: 'invalid_request',
-        error_description: "This request used http://, which doesn't protect your credentials on the way. Use https:// instead.",
-      });
-    }
     if (hasCredentialInQuery(url)) {
       return json(400, {
         error: 'invalid_request',
         error_description:
           "Don't put a Statpad API key in the URL. Remove it from the query string, send it as Authorization: Bearer <key>, and revoke the key on the Keys page at https://app.statpad.dev, because URLs are logged.",
+      });
+    }
+    if (options.requireHttps && url.protocol === 'http:') {
+      return json(403, {
+        error: 'invalid_request',
+        error_description: "This request used http://, which doesn't protect your credentials on the way. Use https:// instead.",
       });
     }
     const token = bearerToken(request.headers.get('Authorization'));
