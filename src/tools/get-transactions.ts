@@ -138,7 +138,7 @@ function parsePosition(cursor: string): Position {
 
 /** Goes with every college football result, so an agent never takes the list for the whole portal. */
 const PORTAL_NOTE =
-  "The transfer portal list isn't complete: a player who isn't in it may still be transferring. A commitment doesn't mean he has signed. If a player has an entry and a commitment with the same date, the commitment is the later one.";
+  "The transfer portal list isn't complete: a player who isn't in it may still be transferring. A commitment doesn't mean he has signed. Moves with the same date aren't in order, so don't say which came first.";
 
 function emptyNote(league: string, since: string, filtered: boolean): string {
   const label = leagueLabel(league);
