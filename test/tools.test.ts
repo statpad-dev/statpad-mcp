@@ -461,6 +461,23 @@ describe('get_plays', () => {
     for (const field of ['turnover_type', 'review_result']) expect(foul).not.toHaveProperty(field);
   });
 
+  it('says what a hockey penalty was for, why play stopped and where a shot missed', async () => {
+    const plays = fixture<{ data: Play[] }>('nhl-panthers-at-capitals/plays.json').data;
+    const details = [
+      { penalty_infraction: 'hooking', stoppage_reason: null, miss_type: null },
+      { penalty_infraction: null, stoppage_reason: 'icing', miss_type: null },
+      { penalty_infraction: null, stoppage_reason: null, miss_type: 'crossbar' },
+    ];
+    const first = plays.length - details.length;
+    const withDetails = plays.map((play, index) => ({ ...play, hockey: { ...play.hockey!, ...details[index - first] } }) as Play);
+    const result = await (await open({ plays: withDetails })).call('get_plays', { league: 'nhl', game_id: NHL_GAME, limit: 3 });
+    const [penalty, stoppage, miss] = result.json.plays;
+    expect(penalty).toMatchObject({ penalty_infraction: 'hooking' });
+    expect(stoppage).toMatchObject({ stoppage_reason: 'icing' });
+    expect(miss).toMatchObject({ miss_type: 'crossbar' });
+    for (const field of ['stoppage_reason', 'miss_type']) expect(penalty).not.toHaveProperty(field);
+  });
+
   it('marks a team heave and shows tenths in the last minute of a basketball period', async () => {
     const plays = fixture<{ data: Play[] }>('nba-bucks-at-knicks/plays.json').data;
     const last = plays.length - 1;
