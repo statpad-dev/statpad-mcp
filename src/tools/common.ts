@@ -90,6 +90,9 @@ export const playSchema = z.object({
     .boolean()
     .optional()
     .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total."),
+  penalty_infraction: z.string().optional().describe('NHL: what a penalty was for, such as tripping or hooking. Missing on one that gives only a severity, such as a misconduct.'),
+  stoppage_reason: z.string().optional().describe('NHL: why play stopped, such as icing, offside, goalie_freeze or tv_timeout.'),
+  miss_type: z.string().optional().describe('NHL: where a missed shot went, such as wide_left, high or crossbar.'),
 });
 
 export type PlayView = z.output<typeof playSchema>;
@@ -242,7 +245,18 @@ export function playView(play: Play, teams: TeamIndex): PlayView {
     points: play.is_scoring ? (play.points ?? undefined) : undefined,
     scoring_team: scoringTeam(play, teams),
     team_heave: basketballExtras(play).is_team_heave || undefined,
+    ...hockeyText(play),
   });
+}
+
+/** What a hockey play's text says, in fields `@statpad/sdk` 0.4.0's types don't have yet. The description names a goal's assists. */
+function hockeyText(play: Play) {
+  const hockey = (play.hockey ?? {}) as Partial<Record<'penalty_infraction' | 'stoppage_reason' | 'miss_type', string | null>>;
+  return {
+    penalty_infraction: hockey.penalty_infraction ?? undefined,
+    stoppage_reason: hockey.stoppage_reason ?? undefined,
+    miss_type: hockey.miss_type ?? undefined,
+  };
 }
 
 /** The basketball fields `@statpad/sdk` 0.4.0's types don't have yet. */
