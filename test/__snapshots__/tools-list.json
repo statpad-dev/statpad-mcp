@@ -1028,7 +1028,7 @@
   {
     "name": "get_plays",
     "title": "Get plays",
-    "description": "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result and runs batted in, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Football plays also say what the snap was: how a pass ended, its depth and direction, a run's direction and gap, and shotgun, each left out when the text doesn't say or a penalty wiped out the play. Basketball plays give the kind of foul and turnover and whether a reviewed call stood, where the text says. Hockey plays give what a penalty was for, why play stopped and where a shot missed. Soccer's var_decision plays give whether the referee's decision stood and what stands after the review. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
+    "description": "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result, runs batted in, where the ball went, home run distance and double or triple plays, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Football plays also say what the snap was: how a pass ended, its depth and direction, a run's direction and gap, and shotgun, each left out when the text doesn't say or a penalty wiped out the play. Basketball plays give the kind of foul and turnover and whether a reviewed call stood, where the text says. Hockey plays give what a penalty was for, why play stopped and where a shot missed. Soccer's var_decision plays give whether the referee's decision stood and what stands after the review. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1250,6 +1250,14 @@
               "review_decision": {
                 "description": "Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. When it is missing, the play does not say.",
                 "type": "string"
+              },
+              "field_x": {
+                "description": "MLB: about where a ball in play was fielded or landed, in feet from home plate toward right field, negative toward left.",
+                "type": "number"
+              },
+              "field_y": {
+                "description": "MLB: the same, in feet from home plate toward center field.",
+                "type": "number"
               }
             },
             "additionalProperties": false
@@ -1290,6 +1298,18 @@
               "outs": {
                 "description": "Outs in the half-inning when the at-bat ended.",
                 "type": "number"
+              },
+              "hit_location": {
+                "description": "Where the ball in play went, such as shortstop or left_center, whoever got the out.",
+                "type": "string"
+              },
+              "home_run_distance": {
+                "description": "How far a home run went, in feet.",
+                "type": "number"
+              },
+              "multi_out_play": {
+                "description": "double_play or triple_play. When it is missing, the result wasn't called one, though two outs may still have been made.",
+                "type": "string"
               },
               "plays": {
                 "type": "number"

@@ -1,4 +1,4 @@
-import type { Play } from '@statpad/sdk';
+import type { Play, PlayGroup } from '@statpad/sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MAX_TOKENS, TARGET_TOKENS } from '../src/output.js';
@@ -485,6 +485,25 @@ describe('get_plays', () => {
     const result = await (await open({ plays: withReview })).call('get_plays', { league: 'epl', game_id: EPL_GAME, limit: 2 });
     expect(result.json.plays.at(-1)).toMatchObject({ review_result: 'overturned', review_decision: 'no_goal' });
     expect(result.json.plays[0]).not.toHaveProperty('review_result');
+  });
+
+  it('says where a baseball hit went', async () => {
+    const groups = fixture<{ data: PlayGroup[] }>('mlb-brewers-at-rays/play-groups.json');
+    const last = groups.data.length - 1;
+    const said = { hit_location: 'right_field', home_run_distance: 364, multi_out_play: null };
+    const data = groups.data.map((group, index) => (index === last ? { ...group, baseball: { ...group.baseball!, ...said } } : group));
+    const override = (url: URL) => (url.pathname.endsWith('/play-groups') ? json({ ...groups, data }) : undefined);
+    const atBats = await (await open({ override })).call('get_plays', { league: 'mlb', game_id: MLB_GAME, mode: 'drives', limit: 2 });
+    expect(atBats.json.drives.at(-1)).toMatchObject({ hit_location: 'right_field', home_run_distance: 364 });
+    expect(atBats.json.drives.at(-1)).not.toHaveProperty('multi_out_play');
+    expect(atBats.json.drives[0]).not.toHaveProperty('hit_location');
+
+    const plays = fixture<{ data: Play[] }>('mlb-brewers-at-rays/plays.json').data;
+    const pitch = plays.map((play) => play.type).lastIndexOf('pitch');
+    const hit = plays.slice(0, pitch + 1).map((play, index) => (index === pitch ? { ...play, baseball: { ...play.baseball!, pitch: { ...play.baseball!.pitch!, field_x: -120, field_y: 85 } } } : play) as Play);
+    const result = await (await open({ plays: hit })).call('get_plays', { league: 'mlb', game_id: MLB_GAME, limit: 2 });
+    expect(result.json.plays.at(-1)).toMatchObject({ field_x: -120, field_y: 85 });
+    expect(result.json.plays[0]).not.toHaveProperty('field_x');
   });
 
   it('marks a team heave and shows tenths in the last minute of a basketball period', async () => {
