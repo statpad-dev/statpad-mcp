@@ -115,7 +115,7 @@ export const playSchema = z.object({
   review_decision: z
     .string()
     .optional()
-    .describe('Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. When it is missing, the play does not say.'),
+    .describe('Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. It is missing on other plays and when the decision is not known, as for most reviews before December 30, 2026. Missing never means that nothing changed.'),
 });
 
 export type PlayView = z.output<typeof playSchema>;
