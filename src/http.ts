@@ -24,6 +24,8 @@ export interface StatpadHttpOptions {
    * its WWW-Authenticate challenge, so a client can find where to sign in.
    */
   resourceMetadata?: string;
+  /** Refuses requests sent over plain HTTP before reading their credential. @default false */
+  requireHttps?: boolean;
 }
 
 /** The API key an exchanged token stands for. */
@@ -38,6 +40,10 @@ export type StatpadHttpHandler = (request: Request) => Promise<Response>;
 
 /** Query parameters that look like a credential. A key in a URL ends up in logs and histories. */
 const CREDENTIAL_PARAMS = new Set(['key', 'api_key', 'apikey', 'api-key', 'token', 'access_token', 'auth', 'authorization', 'statpad_api_key']);
+
+const KEY_IN_URL =
+  "Don't put a Statpad API key in the URL. Remove it from the query string, send it as Authorization: Bearer <key>, and revoke the key on the Keys page at https://app.statpad.dev, because URLs are logged.";
+const PLAIN_HTTP = "This request used http://, which doesn't protect your credentials on the way. Use https:// instead.";
 
 /** The MCP client id an API key request carries, as opposed to an exchanged token's. */
 const API_KEY_CLIENT = 'statpad-api-key';
@@ -72,13 +78,12 @@ export function createStatpadHttpHandler(options: StatpadHttpOptions = {}): Stat
   );
 
   return async (request) => {
-    if (hasCredentialInQuery(new URL(request.url))) {
-      return json(400, {
-        error: 'invalid_request',
-        error_description:
-          "Don't put a Statpad API key in the URL. Remove it from the query string, send it as Authorization: Bearer <key>, and revoke the key on the Keys page at https://app.statpad.dev, because URLs are logged.",
-      });
+    const url = new URL(request.url);
+    const inQuery = hasCredentialInQuery(url) ? KEY_IN_URL : undefined;
+    if (options.requireHttps && url.protocol === 'http:') {
+      return json(403, { error: 'invalid_request', error_description: [PLAIN_HTTP, inQuery].filter(Boolean).join(' ') });
     }
+    if (inQuery) return json(400, { error: 'invalid_request', error_description: inQuery });
     const token = bearerToken(request.headers.get('Authorization'));
     if (token === undefined) {
       return json(
