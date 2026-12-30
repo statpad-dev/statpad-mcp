@@ -10,7 +10,7 @@ Not every league has every kind of data. For a league that isn't listed, the ans
 
 - Standings: whichever leagues `get_standings` returns groups for.
 - Injuries: NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL.
-- Transactions: NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL.
+- Transactions: NFL, NBA, WNBA, MLB, NHL, NCAA football, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL.
 
 ## Coverage
 

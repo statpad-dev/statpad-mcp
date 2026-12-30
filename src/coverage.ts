@@ -41,7 +41,10 @@ export const ANNOUNCED_TRANSACTION_LEAGUES = ['nfl', 'nba', 'wnba', 'mlb', 'nhl'
 /** Leagues whose transactions Statpad works out from its team rosters. */
 export const DERIVED_TRANSACTION_LEAGUES = ['epl', 'laliga', 'bundesliga', 'seriea', 'ligue1', 'ligamx', 'mls', 'nwsl'];
 
-export const TRANSACTION_LEAGUES = [...ANNOUNCED_TRANSACTION_LEAGUES, ...DERIVED_TRANSACTION_LEAGUES];
+/** Leagues whose transactions are transfer portal moves. */
+export const PORTAL_TRANSACTION_LEAGUES = ['ncaaf'];
+
+export const TRANSACTION_LEAGUES = [...ANNOUNCED_TRANSACTION_LEAGUES, ...PORTAL_TRANSACTION_LEAGUES, ...DERIVED_TRANSACTION_LEAGUES];
 
 /** The league as prose names it, or its alias when Statpad has added it since this release. */
 export function leagueLabel(league: string): string {

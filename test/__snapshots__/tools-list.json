@@ -2025,7 +2025,7 @@
   {
     "name": "get_transactions",
     "title": "Get transactions",
-    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default. A call that can't read up to today returns the oldest part and a next_cursor.",
+    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; transfer portal entries, commitments and withdrawals in ncaaf; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default. A call that can't read up to today returns the oldest part and a next_cursor.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

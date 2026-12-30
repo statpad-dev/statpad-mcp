@@ -505,9 +505,31 @@ describe('get_transactions', () => {
   });
 
   it('tells a league without transactions from a quiet week', async () => {
-    const harness = await open();
-    expect((await harness.call('get_transactions', { league: 'ncaaf' })).json.note).toBe("Statpad doesn't have NCAA football transactions.");
+    const override = (url: URL) => (url.pathname === '/v1/ncaab/transactions' ? json({ data: [], players: [], next_cursor: null }) : undefined);
+    const harness = await open({ override });
+    expect((await harness.call('get_transactions', { league: 'ncaab' })).json.note).toBe("Statpad doesn't have NCAA men's basketball transactions.");
     expect((await harness.call('get_transactions', { league: 'nhl' })).json.note).toContain('no NHL moves since 2026-12-19');
+  });
+});
+
+describe('get_transactions for the transfer portal', () => {
+  const move = (type: string, from: string | null, to: string | null, description: string) => ({
+    id: type, league: 'ncaaf', type, description, player_id: null, from_team_id: from, to_team_id: to,
+    effective_on: '2026-12-25', announced_at: '2026-12-31T19:00:00Z', derived: false,
+  });
+
+  it('says that the list is not complete, with moves and without', async () => {
+    const data = [move('portal_committed', 'old', 'new', 'QB Sam Reed committed to Utah from Baylor.'), move('portal_entered', 'old', null, 'QB Sam Reed entered the transfer portal from Baylor.')];
+    let moves: object[] = data;
+    const override = (url: URL) => (url.pathname.endsWith('/transactions') ? json({ data: moves, players: [], next_cursor: null }) : undefined);
+    const harness = await open({ override });
+    const result = await harness.call('get_transactions', { league: 'ncaaf' });
+    expect(result.json.count).toBe(2);
+    expect(result.json.note).toContain("list isn't complete");
+    moves = [];
+    const empty = await harness.call('get_transactions', { league: 'ncaaf' });
+    expect(empty.json.note).toContain("list isn't complete");
+    expect(empty.json.note).toContain('no NCAA football moves since');
   });
 });
 
