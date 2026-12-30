@@ -444,6 +444,23 @@ describe('get_plays', () => {
     for (const field of ['pass_result', 'pass_depth', 'pass_direction', 'air_yards', 'snap_alignment']) expect(last).not.toHaveProperty(field);
   });
 
+  it('says what kind of foul, turnover and review a basketball play was', async () => {
+    const plays = fixture<{ data: Play[] }>('nba-bucks-at-knicks/plays.json').data;
+    const details = [
+      { foul_type: 'shooting', turnover_type: null, review_result: null },
+      { foul_type: null, turnover_type: 'lost_ball', review_result: null },
+      { foul_type: null, turnover_type: null, review_result: 'overturned' },
+    ];
+    const first = plays.length - details.length;
+    const withDetails = plays.map((play, index) => ({ ...play, basketball: { ...play.basketball!, ...details[index - first] } }) as Play);
+    const result = await (await open({ plays: withDetails })).call('get_plays', { league: 'nba', game_id: NBA_GAME, limit: 3 });
+    const [foul, turnover, review] = result.json.plays;
+    expect(foul).toMatchObject({ foul_type: 'shooting' });
+    expect(turnover).toMatchObject({ turnover_type: 'lost_ball' });
+    expect(review).toMatchObject({ review_result: 'overturned' });
+    for (const field of ['turnover_type', 'review_result']) expect(foul).not.toHaveProperty(field);
+  });
+
   it('marks a team heave and shows tenths in the last minute of a basketball period', async () => {
     const plays = fixture<{ data: Play[] }>('nba-bucks-at-knicks/plays.json').data;
     const last = plays.length - 1;
