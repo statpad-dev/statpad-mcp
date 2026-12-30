@@ -99,6 +99,10 @@ export const playSchema = z.object({
   penalty_infraction: z.string().optional().describe('NHL: what a penalty was for, such as tripping or hooking. Missing on one that gives only a severity, such as a misconduct.'),
   stoppage_reason: z.string().optional().describe('NHL: why play stopped, such as icing, offside, goalie_freeze or tv_timeout.'),
   miss_type: z.string().optional().describe('NHL: where a missed shot went, such as wide_left, high or crossbar.'),
+  review_decision: z
+    .string()
+    .optional()
+    .describe('Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. It is missing on other plays and when the decision is not known, as for most reviews before December 30, 2026. Missing never means that nothing changed.'),
 });
 
 export type PlayView = z.output<typeof playSchema>;
@@ -253,6 +257,7 @@ export function playView(play: Play, teams: TeamIndex): PlayView {
     team_heave: basketballExtras(play).is_team_heave || undefined,
     ...basketballText(play),
     ...hockeyText(play),
+    ...soccerReview(play),
   });
 }
 
@@ -274,6 +279,12 @@ function hockeyText(play: Play) {
     stoppage_reason: hockey.stoppage_reason ?? undefined,
     miss_type: hockey.miss_type ?? undefined,
   };
+}
+
+/** What a soccer video review decided, in fields `@statpad/sdk` 0.4.0's types don't have yet. */
+function soccerReview(play: Play) {
+  const soccer = play.soccer as Partial<Record<'review_result' | 'review_decision', string | null>> | null | undefined;
+  return soccer ? { review_result: soccer.review_result ?? undefined, review_decision: soccer.review_decision ?? undefined } : {};
 }
 
 /** The basketball fields `@statpad/sdk` 0.4.0's types don't have yet. */

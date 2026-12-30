@@ -464,6 +464,15 @@ describe('get_plays', () => {
     for (const field of ['stoppage_reason', 'miss_type']) expect(penalty).not.toHaveProperty(field);
   });
 
+  it('says what a soccer video review decided', async () => {
+    const plays = fixture<{ data: Play[] }>('epl-man-utd-aston-villa/plays.json').data;
+    const last = plays.length - 1;
+    const withReview = plays.map((play, index) => (index === last ? { ...play, type: 'var_decision', soccer: { ...play.soccer!, review_result: 'overturned', review_decision: 'no_goal' } } : play) as Play);
+    const result = await (await open({ plays: withReview })).call('get_plays', { league: 'epl', game_id: EPL_GAME, limit: 2 });
+    expect(result.json.plays.at(-1)).toMatchObject({ review_result: 'overturned', review_decision: 'no_goal' });
+    expect(result.json.plays[0]).not.toHaveProperty('review_result');
+  });
+
   it('marks a team heave and shows tenths in the last minute of a basketball period', async () => {
     const plays = fixture<{ data: Play[] }>('nba-bucks-at-knicks/plays.json').data;
     const last = plays.length - 1;
