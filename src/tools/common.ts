@@ -115,7 +115,7 @@ export const playSchema = z.object({
   review_decision: z
     .string()
     .optional()
-    .describe('Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. When it is missing, the play does not say.'),
+    .describe('Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. It is missing on other plays and when the decision is not known, as for most reviews before December 30, 2026. Missing never means that nothing changed.'),
   field_x: z.number().optional().describe('MLB: about where a ball in play was fielded or landed, in feet from home plate toward right field, negative toward left.'),
   field_y: z.number().optional().describe('MLB: the same, in feet from home plate toward center field.'),
 });

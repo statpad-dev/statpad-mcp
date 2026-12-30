@@ -1248,7 +1248,7 @@
                 "type": "string"
               },
               "review_decision": {
-                "description": "Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. When it is missing, the play does not say.",
+                "description": "Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. It is missing on other plays and when the decision is not known, as for most reviews before December 30, 2026. Missing never means that nothing changed.",
                 "type": "string"
               },
               "field_x": {
