@@ -93,7 +93,7 @@ export const playSchema = z.object({
   pass_result: z
     .string()
     .optional()
-    .describe('NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. Nothing was thrown on a sack, so leave sacks out of completion rates.'),
+    .describe('NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. A sack is not a pass attempt, so leave sacks out of completion rates. Intentional grounding is sacked in college and incomplete in the NFL.'),
   pass_depth: z.string().optional().describe("short or deep, as the official scorer calls the throw. It isn't a fixed distance."),
   pass_direction: z.string().optional().describe('left, middle or right, as the offense faces.'),
   air_yards: z.number().optional().describe('How far past the line of scrimmage a completed pass was caught, negative behind it.'),
