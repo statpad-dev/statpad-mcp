@@ -90,6 +90,12 @@ export const playSchema = z.object({
     .boolean()
     .optional()
     .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total."),
+  foul_type: z.string().optional().describe('NBA and WNBA: the kind of foul, such as shooting, personal, loose_ball, offensive, take or flagrant_1. College plays never say.'),
+  turnover_type: z
+    .string()
+    .optional()
+    .describe('Basketball: how the ball was lost, such as bad_pass, lost_ball, traveling or shot_clock. In college, bad_pass_or_lost_ball covers both.'),
+  review_result: z.string().optional().describe('Whether the call stood after a review: upheld or overturned.'),
   penalty_infraction: z.string().optional().describe('NHL: what a penalty was for, such as tripping or hooking. Missing on one that gives only a severity, such as a misconduct.'),
   stoppage_reason: z.string().optional().describe('NHL: why play stopped, such as icing, offside, goalie_freeze or tv_timeout.'),
   miss_type: z.string().optional().describe('NHL: where a missed shot went, such as wide_left, high or crossbar.'),
@@ -245,8 +251,19 @@ export function playView(play: Play, teams: TeamIndex): PlayView {
     points: play.is_scoring ? (play.points ?? undefined) : undefined,
     scoring_team: scoringTeam(play, teams),
     team_heave: basketballExtras(play).is_team_heave || undefined,
+    ...basketballText(play),
     ...hockeyText(play),
   });
+}
+
+/** What a basketball play's text says, in fields `@statpad/sdk` 0.4.0's types don't have yet. */
+function basketballText(play: Play) {
+  const basketball = (play.basketball ?? {}) as Partial<Record<'foul_type' | 'turnover_type' | 'review_result', string | null>>;
+  return {
+    foul_type: basketball.foul_type ?? undefined,
+    turnover_type: basketball.turnover_type ?? undefined,
+    review_result: basketball.review_result ?? undefined,
+  };
 }
 
 /** What a hockey play's text says, in fields `@statpad/sdk` 0.4.0's types don't have yet. The description names a goal's assists. */
