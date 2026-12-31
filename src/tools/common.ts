@@ -90,6 +90,19 @@ export const playSchema = z.object({
     .boolean()
     .optional()
     .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total."),
+  pass_result: z
+    .string()
+    .optional()
+    .describe('NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. A sack is not a pass attempt, so leave sacks out of completion rates. Intentional grounding is sacked in college and incomplete in the NFL.'),
+  pass_depth: z.string().optional().describe("short or deep, as the official scorer calls the throw. It isn't a fixed distance."),
+  pass_direction: z.string().optional().describe('left, middle or right, as the offense faces.'),
+  air_yards: z.number().optional().describe('How far past the line of scrimmage a completed pass was caught, negative behind it.'),
+  rush_direction: z.string().optional().describe('left, middle or right, as the offense faces. Scrambles are runs.'),
+  rush_gap: z.string().optional().describe('NFL: the lineman a run to the left or right went by: end, tackle or guard.'),
+  snap_alignment: z
+    .string()
+    .optional()
+    .describe("shotgun when the play text says so. When it's missing, the text doesn't say how the offense lined up or a penalty wiped out the play: that doesn't mean under center."),
   foul_type: z.string().optional().describe('NBA and WNBA: the kind of foul, such as shooting, personal, loose_ball, offensive, take or flagrant_1. College plays never say.'),
   turnover_type: z
     .string()
@@ -255,10 +268,27 @@ export function playView(play: Play, teams: TeamIndex): PlayView {
     points: play.is_scoring ? (play.points ?? undefined) : undefined,
     scoring_team: scoringTeam(play, teams),
     team_heave: basketballExtras(play).is_team_heave || undefined,
+    ...footballAction(play),
     ...basketballText(play),
     ...hockeyText(play),
     ...soccerReview(play),
   });
+}
+
+/** What a football play's snap was. All but `air_yards` are fields `@statpad/sdk` 0.4.0's types don't have yet. */
+function footballAction(play: Play) {
+  const football = (play.football ?? {}) as Partial<Record<'pass_result' | 'pass_depth' | 'pass_direction' | 'rush_direction' | 'rush_gap' | 'snap_alignment', string | null>> & {
+    air_yards?: number | null;
+  };
+  return {
+    pass_result: football.pass_result ?? undefined,
+    pass_depth: football.pass_depth ?? undefined,
+    pass_direction: football.pass_direction ?? undefined,
+    air_yards: football.air_yards ?? undefined,
+    rush_direction: football.rush_direction ?? undefined,
+    rush_gap: football.rush_gap ?? undefined,
+    snap_alignment: football.snap_alignment ?? undefined,
+  };
 }
 
 /** What a basketball play's text says, in fields `@statpad/sdk` 0.4.0's types don't have yet. */
