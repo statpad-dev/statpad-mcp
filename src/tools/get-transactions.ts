@@ -138,7 +138,7 @@ function parsePosition(cursor: string): Position {
 
 /** Goes with every college football result, so an agent never takes the list for the whole portal. */
 const PORTAL_NOTE =
-  "The transfer portal list isn't complete: a player who isn't in it may still be transferring, so its count isn't the number in the portal. A move can disappear when Statpad finds it was wrong or can't be matched, so don't add moves from an earlier answer. A commitment doesn't mean he has signed. Moves with the same date aren't in order, so don't say which came first.";
+  "The transfer portal list isn't complete: a player who isn't in it may still be transferring, so its count isn't the number in the portal. A move can disappear when Statpad finds it was wrong or can't be matched, so after reading the list again, use the new read in place of an older one. Pages of one read, joined by next_cursor, belong together. A commitment doesn't mean he has signed. Moves with the same date aren't in order, so don't say which came first.";
 
 function emptyNote(league: string, since: string, filtered: boolean): string {
   const label = leagueLabel(league);
