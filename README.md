@@ -130,7 +130,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `get_standings` | A league's regular-season standings, by conference and division where it has them, or as one table. |
 | `get_roster` | A team's roster today or on an earlier day, its depth chart, or the players in one game, with starters where the league marks them. |
 | `get_injuries` | Open injuries in a league, on a team or for a player, with status, injury and expected return where known. |
-| `get_transactions` | Signings, releases, trades and other roster moves, newest first, for a league, team or player. |
+| `get_transactions` | Signings, releases, trades and other roster moves, and college football transfer portal moves, newest first, for a league, team or player. |
 | `get_player` | A player found by name, with their team, position and season stats. |
 | `get_leaders` | A league's or a team's players ranked by a season stat. |
 
@@ -146,7 +146,7 @@ Every league has schedules, box scores for the games Statpad has collected, and 
 | --- | --- |
 | Standings | Varies. The tool says so when a league has none yet |
 | Injuries | NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL |
-| Transactions | NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL |
+| Transactions | NFL, NBA, WNBA, MLB, NHL, NCAA football, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL |
 
 Depth charts and season stats also vary by league and time of year. [Coverage by league](https://statpad.dev/docs/coverage) has the details.
 
