@@ -176,7 +176,7 @@ Not every league has every kind of data. For a league that isn't listed, the ans
 
 38. **How many doubles did the Yankees hit today?**
     - Calls: `find_games(league: mlb, date: today, team: Yankees)`, then `get_box_score(team: NYY, category: batting)`.
-    - Must contain: the team's `doubles` from its team totals. If the box score has none, the count of at-bats with result Double from `get_plays(mode: drives, limit: 150)`, and a statement that it's counted from the at-bats.
+    - Must contain: the team's `doubles` from its team totals. If the box score has none, the count of at-bats whose result is a double, however it's worded, from `get_plays(mode: drives, limit: 150)`, and a statement that it's counted from the at-bats.
 
 ## More leagues
 
