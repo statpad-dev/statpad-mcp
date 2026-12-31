@@ -11,7 +11,9 @@
   "vars": {
     "MCP_RESOURCE_URL": "https://mcp.statpad.dev/mcp",
     "CLERK_ISSUER": "https://clerk.statpad.dev",
-    "PORTAL_URL": "https://api.statpad.dev"
+    "PORTAL_URL": "https://api.statpad.dev",
+    // "on" answers 403 to MCP requests sent over plain HTTP (CONTRIBUTING.md).
+    "REQUIRE_HTTPS": "off"
   },
   "durable_objects": { "bindings": [{ "name": "CONNECTOR_KEYS", "class_name": "ConnectorKeys" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConnectorKeys"] }],
