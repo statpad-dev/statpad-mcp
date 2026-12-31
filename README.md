@@ -158,9 +158,9 @@ Statpad has none of these. The server's instructions list them, so the agent tel
 - polls and rankings
 - contracts and awards
 
-It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB box score lines don't have doubles, triples, stolen bases or pitching decisions yet, and some MLB games, such as some spring training games, have no pitch counts in the lines.
+It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB pitchers' wins, losses, saves, holds and blown saves come after the final. Some MLB games, such as some spring training games, have no pitch counts in the lines.
 
-Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. Earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
+The NFL, the NHL and the NWSL go back to the first regular season game of their latest season. Statpad started collecting the other leagues in November 2026, except MLB, whose live games start with 2027 spring training in February 2027, and the WNBA, whose games start with its 2027 season in May 2027. A few MLB games from the 2026 season are available too. Otherwise, earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
 
 ## Limits and budgets
 
