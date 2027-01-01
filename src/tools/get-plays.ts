@@ -46,7 +46,7 @@ const driveSchema = z.object({
   outs: z.number().optional().describe('Outs in the half-inning when the at-bat ended.'),
   hit_location: z.string().optional().describe('Where the ball in play went, such as shortstop or left_center, whoever got the out.'),
   home_run_distance: z.number().optional().describe('How far a home run went, in feet.'),
-  multi_out_play: z.string().optional().describe("double_play or triple_play. When it is missing, the result wasn't called one, though two outs may still have been made."),
+  multi_out_play: z.string().optional().describe("double_play or triple_play. When it is missing, the result doesn't say so, which doesn't mean only one out was made."),
   plays: z.number().optional(),
   yards: z.number().optional(),
   first_downs: z.number().optional(),
