@@ -158,9 +158,9 @@ Statpad has none of these. The server's instructions list them, so the agent tel
 - polls and rankings
 - contracts and awards
 
-It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB box score lines don't have doubles, triples, stolen bases or pitching decisions yet, and some MLB games, such as some spring training games, have no pitch counts in the lines.
+It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB pitchers' wins, losses, saves, holds and blown saves come after the final. Some MLB games, such as some spring training games, have no pitch counts in the lines.
 
-How far back a league's games go varies: some go back to the first game of their latest season, and others start in November 2026 or later. No league has earlier seasons. [How far back it goes](https://statpad.dev/docs/coverage#how-far-back-it-goes) has each one. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
+How far back a league's games go varies: some go back to the first game of their latest season, and others start in November 2026 or later. A few MLB games from the 2026 season are available too. Otherwise, no league has earlier seasons. [How far back it goes](https://statpad.dev/docs/coverage#how-far-back-it-goes) has each one. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
 
 ## Limits and budgets
 
