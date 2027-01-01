@@ -11,7 +11,7 @@ export const findTeams = defineTool({
   name: 'find_teams',
   title: 'Find teams',
   description:
-    'Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as "Buffalo Bills", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. Statpad has every team that has played a game since collection started in November 2026.',
+    'Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as "Buffalo Bills", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. It has every team with a game in Statpad.',
   input: z.object({
     league: leagueArg,
     query: z.string().min(1).max(100).optional().describe('Team name, city, abbreviation, or a mix, such as "vikings", "MIN" or "Minnesota".'),

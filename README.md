@@ -160,7 +160,7 @@ Statpad has none of these. The server's instructions list them, so the agent tel
 
 It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB box score lines don't have doubles, triples, stolen bases or pitching decisions yet, and some MLB games, such as some spring training games, have no pitch counts in the lines.
 
-Statpad started collecting each league in November 2026, except MLB, whose history starts with 2027 spring training in February 2027, and the WNBA, whose history starts with its 2027 season in May 2027. Earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
+How far back a league's games go varies: some go back to the first game of their latest season, and others start in November 2026 or later. No league has earlier seasons. [How far back it goes](https://statpad.dev/docs/coverage#how-far-back-it-goes) has each one. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
 
 ## Limits and budgets
 
@@ -202,7 +202,7 @@ Set `STATPAD_MCP_LOG=debug` in the server's environment to also log every reques
 
 ## Versioning
 
-The server follows [semantic versioning](https://semver.org). Until 1.0, a minor release can change tool names, arguments and results. `npx -y @statpad/mcp` runs the latest release, so pin a version such as `@statpad/mcp@0.1` if you need a fixed one.
+The server follows [semantic versioning](https://semver.org). Until 1.0, a minor release can change tool names, arguments and results. `npx -y @statpad/mcp` runs the latest release, so pin a version such as `@statpad/mcp@0.3` if you need a fixed one.
 
 ## Support
 

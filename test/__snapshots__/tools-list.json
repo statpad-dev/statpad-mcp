@@ -70,7 +70,7 @@
   {
     "name": "find_teams",
     "title": "Find teams",
-    "description": "Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as \"Buffalo Bills\", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. Statpad has every team that has played a game since collection started in November 2026.",
+    "description": "Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as \"Buffalo Bills\", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. It has every team with a game in Statpad.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
