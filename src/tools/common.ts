@@ -89,7 +89,7 @@ export const playSchema = z.object({
   team_heave: z
     .boolean()
     .optional()
-    .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total."),
+    .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total. It is missing on every other play, and on a miss in a period's last seconds that isn't classified yet, so say that attempt counts may change when there is one."),
   pass_result: z
     .string()
     .optional()

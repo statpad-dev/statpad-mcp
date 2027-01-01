@@ -70,7 +70,7 @@
   {
     "name": "find_teams",
     "title": "Find teams",
-    "description": "Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as \"Buffalo Bills\", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. Statpad has every team that has played a game since collection started in November 2026.",
+    "description": "Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as \"Buffalo Bills\", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. It has every team with a game in Statpad.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1192,7 +1192,7 @@
                 "type": "string"
               },
               "team_heave": {
-                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total.",
+                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total. It is missing on every other play, and on a miss in a period's last seconds that isn't classified yet, so say that attempt counts may change when there is one.",
                 "type": "boolean"
               },
               "pass_result": {
