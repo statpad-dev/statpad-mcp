@@ -1304,11 +1304,11 @@
                 "type": "string"
               },
               "home_run_distance": {
-                "description": "How far a home run went, in feet.",
+                "description": "How far a home run went, in feet, as the play text reports it. Not Statcast's measurement.",
                 "type": "number"
               },
               "multi_out_play": {
-                "description": "double_play or triple_play. When it is missing, the result doesn't say so, which doesn't mean only one out was made.",
+                "description": "double_play or triple_play. When it is missing, the result doesn't say so, which doesn't mean only one out was made, so don't count double plays from it.",
                 "type": "string"
               },
               "plays": {
