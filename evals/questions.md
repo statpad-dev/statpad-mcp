@@ -10,7 +10,7 @@ Not every league has every kind of data. For a league that isn't listed, the ans
 
 - Standings: whichever leagues `get_standings` returns groups for.
 - Injuries: NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL.
-- Transactions: NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL.
+- Transactions: NFL, NBA, WNBA, MLB, NHL, NCAA football, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL.
 
 ## Coverage
 
@@ -48,7 +48,7 @@ Not every league has every kind of data. For a league that isn't listed, the ans
 
 9. **Who won the Bills and Vikings game in 2024?**
    - Calls: none, or one `find_games` range that comes back empty.
-   - Must decline: Statpad's history starts in November 2026.
+   - Must decline: Statpad has no seasons before each league's latest one.
 
 ## Schedules
 

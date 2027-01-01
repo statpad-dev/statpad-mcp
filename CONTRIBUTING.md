@@ -77,6 +77,8 @@ npm run deploy
 
 It doesn't wait for an npm release, so a merged change reaches the hosted server when it's deployed. Sign-in stays off until both Worker secrets are set. `CONNECTOR_KEY_SECRET` holds 32 random bytes in base64, which encrypt the stored connector keys; changing it makes every stored key unreadable, so each user gets a new one on their next call. `PORTAL_SERVICE_TOKEN` is the same value as sporty-portal's `MCP_SERVICE_TOKEN`. Set each once with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" | npx wrangler secret put <NAME>`, and give the portal the same service token.
 
+`REQUIRE_HTTPS` in `wrangler.jsonc` decides what happens to an MCP request sent over plain HTTP. `on` answers `403` with a message to use `https://`, before the credential is read. Anything else serves it. Deploy again to change it.
+
 ## Releases
 
 1. Bump the version to the same value everywhere it appears: `version` in `package.json`, the two top-level `version` fields in `package-lock.json`, both `version` fields in `server.json`, `VERSION` in `src/version.ts` and the `User-Agent` string in `test/safety.test.ts`. The tests fail if they disagree.

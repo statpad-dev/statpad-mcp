@@ -70,7 +70,7 @@
   {
     "name": "find_teams",
     "title": "Find teams",
-    "description": "Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as \"Buffalo Bills\", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. Statpad has every team that has played a game since collection started in November 2026.",
+    "description": "Find teams in one league and get their ids. query matches the team name, market, abbreviation, or market and name together, such as \"Buffalo Bills\", ignoring case and accents. Best matches come first. Without query it lists every team in the league, trimmed to fit. It has every team with a game in Statpad.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1192,11 +1192,11 @@
                 "type": "string"
               },
               "team_heave": {
-                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total.",
+                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total. It is missing on every other play, and on a miss in a period's last seconds that isn't classified yet, so say that attempt counts may change when there is one.",
                 "type": "boolean"
               },
               "pass_result": {
-                "description": "NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. Nothing was thrown on a sack, so leave sacks out of completion rates.",
+                "description": "NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. A sack is not a pass attempt, so leave sacks out of completion rates. Intentional grounding is sacked in college and incomplete in the NFL.",
                 "type": "string"
               },
               "pass_depth": {
@@ -1231,6 +1231,10 @@
                 "description": "Basketball: how the ball was lost, such as bad_pass, lost_ball, traveling or shot_clock. In college, bad_pass_or_lost_ball covers both.",
                 "type": "string"
               },
+              "review_result": {
+                "description": "Whether the call stood after a review: upheld or overturned.",
+                "type": "string"
+              },
               "penalty_infraction": {
                 "description": "NHL: what a penalty was for, such as tripping or hooking. Missing on one that gives only a severity, such as a misconduct.",
                 "type": "string"
@@ -1241,10 +1245,6 @@
               },
               "miss_type": {
                 "description": "NHL: where a missed shot went, such as wide_left, high or crossbar.",
-                "type": "string"
-              },
-              "review_result": {
-                "description": "Whether the call stood after a review: upheld or overturned.",
                 "type": "string"
               },
               "review_decision": {
@@ -2101,7 +2101,7 @@
   {
     "name": "get_transactions",
     "title": "Get transactions",
-    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default. A call that can't read up to today returns the oldest part and a next_cursor.",
+    "description": "List a league's roster moves, newest first: signings, releases, trades and call-ups in nfl, nba, wnba, mlb, nhl; transfer portal entries, commitments and withdrawals in ncaaf; and players joining or leaving a club, as Statpad's rosters show them, in epl, laliga, bundesliga, seriea, ligue1, ligamx, mls, nwsl. since sets how far back to read, 7 days by default. A call that can't read up to today returns the oldest part and a next_cursor.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

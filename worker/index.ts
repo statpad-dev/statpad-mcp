@@ -13,6 +13,8 @@ interface Env {
   CLERK_ISSUER?: string;
   /** Where sporty-portal serves connector keys. */
   PORTAL_URL?: string;
+  /** `on` answers 403 to MCP requests sent over plain HTTP. Anything else serves them. */
+  REQUIRE_HTTPS?: string;
   /** A Worker secret: the token this server authenticates to sporty-portal with, its MCP_SERVICE_TOKEN. */
   PORTAL_SERVICE_TOKEN?: string;
   /** A Worker secret: 32 random bytes, base64, that encrypt the connector keys. */
@@ -49,10 +51,10 @@ function oauth(env: Env): OAuth | undefined {
 
 function build(env: Env): StatpadHttpHandler {
   const auth = oauth(env);
-  if (!auth) return createStatpadHttpHandler({ baseUrl: env.STATPAD_BASE_URL || undefined, logger });
+  const options = { baseUrl: env.STATPAD_BASE_URL || undefined, logger, requireHttps: env.REQUIRE_HTTPS === 'on' };
+  if (!auth) return createStatpadHttpHandler(options);
   return createStatpadHttpHandler({
-    baseUrl: env.STATPAD_BASE_URL || undefined,
-    logger,
+    ...options,
     resourceMetadata: auth.metadata,
     exchange: connectorExchange({
       issuer: auth.issuer,

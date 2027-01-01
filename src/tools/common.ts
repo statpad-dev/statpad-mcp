@@ -89,11 +89,11 @@ export const playSchema = z.object({
   team_heave: z
     .boolean()
     .optional()
-    .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total."),
+    .describe("True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total. It is missing on every other play, and on a miss in a period's last seconds that isn't classified yet, so say that attempt counts may change when there is one."),
   pass_result: z
     .string()
     .optional()
-    .describe('NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. Nothing was thrown on a sack, so leave sacks out of completion rates.'),
+    .describe('NFL and college football: how a pass play ended: complete, incomplete, intercepted or sacked. A sack is not a pass attempt, so leave sacks out of completion rates. Intentional grounding is sacked in college and incomplete in the NFL.'),
   pass_depth: z.string().optional().describe("short or deep, as the official scorer calls the throw. It isn't a fixed distance."),
   pass_direction: z.string().optional().describe('left, middle or right, as the offense faces.'),
   air_yards: z.number().optional().describe('How far past the line of scrimmage a completed pass was caught, negative behind it.'),
@@ -108,10 +108,10 @@ export const playSchema = z.object({
     .string()
     .optional()
     .describe('Basketball: how the ball was lost, such as bad_pass, lost_ball, traveling or shot_clock. In college, bad_pass_or_lost_ball covers both.'),
+  review_result: z.string().optional().describe('Whether the call stood after a review: upheld or overturned.'),
   penalty_infraction: z.string().optional().describe('NHL: what a penalty was for, such as tripping or hooking. Missing on one that gives only a severity, such as a misconduct.'),
   stoppage_reason: z.string().optional().describe('NHL: why play stopped, such as icing, offside, goalie_freeze or tv_timeout.'),
   miss_type: z.string().optional().describe('NHL: where a missed shot went, such as wide_left, high or crossbar.'),
-  review_result: z.string().optional().describe('Whether the call stood after a review: upheld or overturned.'),
   review_decision: z
     .string()
     .optional()
