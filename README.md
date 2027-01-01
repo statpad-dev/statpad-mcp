@@ -202,7 +202,7 @@ Set `STATPAD_MCP_LOG=debug` in the server's environment to also log every reques
 
 ## Versioning
 
-The server follows [semantic versioning](https://semver.org). Until 1.0, a minor release can change tool names, arguments and results. `npx -y @statpad/mcp` runs the latest release, so pin a version such as `@statpad/mcp@0.3` if you need a fixed one.
+The server follows [semantic versioning](https://semver.org). Until 1.0, a minor release can change tool names, arguments and results. `npx -y @statpad/mcp` runs the latest release, so pin an exact version such as `@statpad/mcp@0.3.0` if you need a fixed one.
 
 ## Support
 

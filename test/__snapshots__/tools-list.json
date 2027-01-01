@@ -1192,7 +1192,7 @@
                 "type": "string"
               },
               "team_heave": {
-                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total.",
+                "description": "True for a missed end-of-period heave the NBA charges to the team: it isn't in the shooter's attempts or the team's total. It is missing on every other play, and on a miss in a period's last seconds that isn't classified yet, so say that attempt counts may change when there is one.",
                 "type": "boolean"
               },
               "pass_result": {
