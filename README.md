@@ -130,7 +130,7 @@ Any client that supports Streamable HTTP and custom headers works with the URL a
 | `get_standings` | A league's regular-season standings, by conference and division where it has them, or as one table. |
 | `get_roster` | A team's roster today or on an earlier day, its depth chart, or the players in one game, with starters where the league marks them. |
 | `get_injuries` | Open injuries in a league, on a team or for a player, with status, injury and expected return where known. |
-| `get_transactions` | Signings, releases, trades and other roster moves, newest first, for a league, team or player. |
+| `get_transactions` | Signings, releases, trades and other roster moves, and college football transfer portal moves, newest first, for a league, team or player. |
 | `get_player` | A player found by name, with their team, position and season stats. |
 | `get_leaders` | A league's or a team's players ranked by a season stat. |
 
@@ -146,7 +146,7 @@ Every league has schedules, box scores for the games Statpad has collected, and 
 | --- | --- |
 | Standings | Varies. The tool says so when a league has none yet |
 | Injuries | NFL, NCAA football, NBA, NCAA men's basketball, WNBA, MLB, NHL, MLS, NWSL |
-| Transactions | NFL, NBA, WNBA, MLB, NHL, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL |
+| Transactions | NFL, NBA, WNBA, MLB, NHL, NCAA football, Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Liga MX, MLS, NWSL |
 
 Depth charts and season stats also vary by league and time of year. [Coverage by league](https://statpad.dev/docs/coverage) has the details.
 
@@ -160,7 +160,7 @@ Statpad has none of these. The server's instructions list them, so the agent tel
 
 It also has no list of a player's games, so the agent reads one game's box score at a time. Some earlier games have no team totals or score by period. For those the agent can add up player lines, and it says when it did. MLB pitchers' wins, losses, saves, holds and blown saves come after the final. Some MLB games, such as some spring training games, have no pitch counts in the lines.
 
-The NFL, the NHL and the NWSL go back to the first regular season game of their latest season. Statpad started collecting the other leagues in November 2026, except MLB, whose live games start with 2027 spring training in February 2027, and the WNBA, whose games start with its 2027 season in May 2027. A few MLB games from the 2026 season are available too. Otherwise, earlier games aren't there. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
+How far back a league's games go varies: some go back to the first game of their latest season, and others start in November 2026 or later. A few MLB games from the 2026 season are available too. No league has seasons before its latest one. [How far back it goes](https://statpad.dev/docs/coverage#how-far-back-it-goes) has each one. Statpad lists every game the league has published with both teams known, through the end of its season, so you can ask about upcoming games too.
 
 ## Limits and budgets
 
@@ -202,7 +202,7 @@ Set `STATPAD_MCP_LOG=debug` in the server's environment to also log every reques
 
 ## Versioning
 
-The server follows [semantic versioning](https://semver.org). Until 1.0, a minor release can change tool names, arguments and results. `npx -y @statpad/mcp` runs the latest release, so pin a version such as `@statpad/mcp@0.1` if you need a fixed one.
+The server follows [semantic versioning](https://semver.org). Until 1.0, a minor release can change tool names, arguments and results. `npx -y @statpad/mcp` runs the latest release, so pin an exact version such as `@statpad/mcp@0.3.0` if you need a fixed one.
 
 ## Support
 

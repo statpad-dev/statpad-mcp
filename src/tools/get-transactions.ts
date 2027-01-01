@@ -2,7 +2,7 @@ import type { Transaction } from '@statpad/sdk';
 import * as z from 'zod/v4';
 
 import { REQUEST_BUDGET, ToolInputError } from '../context.js';
-import { ANNOUNCED_TRANSACTION_LEAGUES, DERIVED_TRANSACTION_LEAGUES, leagueLabel, TRANSACTION_LEAGUES } from '../coverage.js';
+import { ANNOUNCED_TRANSACTION_LEAGUES, DERIVED_TRANSACTION_LEAGUES, leagueLabel, PORTAL_TRANSACTION_LEAGUES, TRANSACTION_LEAGUES } from '../coverage.js';
 import { clip, dropNulls, fitCount, TARGET_TOKENS } from '../output.js';
 import { fold } from '../text.js';
 import { DEFAULT_TIME_ZONE, localParts } from '../time.js';
@@ -26,7 +26,7 @@ const row = z.object({
 export const getTransactions = defineTool({
   name: 'get_transactions',
   title: 'Get transactions',
-  description: `List a league's roster moves, newest first: signings, releases, trades and call-ups in ${ANNOUNCED_TRANSACTION_LEAGUES.join(', ')}; and players joining or leaving a club, as Statpad's rosters show them, in ${DERIVED_TRANSACTION_LEAGUES.join(', ')}. since sets how far back to read, ${DEFAULT_DAYS} days by default. A call that can't read up to today returns the oldest part and a next_cursor.`,
+  description: `List a league's roster moves, newest first: signings, releases, trades and call-ups in ${ANNOUNCED_TRANSACTION_LEAGUES.join(', ')}; transfer portal entries, commitments and withdrawals in ${PORTAL_TRANSACTION_LEAGUES.join(', ')}; and players joining or leaving a club, as Statpad's rosters show them, in ${DERIVED_TRANSACTION_LEAGUES.join(', ')}. since sets how far back to read, ${DEFAULT_DAYS} days by default. A call that can't read up to today returns the oldest part and a next_cursor.`,
   input: z.object({
     league: leagueArg,
     since: z
@@ -98,6 +98,7 @@ export const getTransactions = defineTool({
       ...(next_cursor ? { truncated: true, next_cursor } : {}),
       hint: kept < rows.length ? `Showing ${shown + 1} to ${shown + kept} of ${matches.length}. Pass next_cursor as cursor for more, or pass team.` : undefined,
       note: notes(
+        PORTAL_TRANSACTION_LEAGUES.includes(league) && PORTAL_NOTE,
         matches.length === 0 && (part ? 'No move in this part matches.' : emptyNote(league, since, (wanted !== undefined || player !== undefined) && all.length > 0)),
         part && oldest && `This part covers ${oldest} to ${newest}, because one call reads ${PART_PAGES * PAGE} moves, from the oldest.${newer === undefined ? '' : ` For newer moves, read on with next_cursor, or pass a later since.`}`,
       ),
@@ -134,6 +135,10 @@ function parsePosition(cursor: string): Position {
   }
   return { at: at || undefined, end: end || undefined, before: announced_at && id ? { announced_at, id } : undefined };
 }
+
+/** Goes with every college football result, so an agent never takes the list for the whole portal. */
+const PORTAL_NOTE =
+  "The transfer portal list isn't complete: it has some reported moves and doesn't track who is in the portal now. A player who isn't in it may still be transferring, and its count isn't the number in the portal. A move can disappear when Statpad finds it was wrong or can't be matched, and only a new read of every page, with the same filters and since, shows which are gone: use it in place of the older one. A read with a later since doesn't show that. A commitment doesn't mean he has signed. Moves with the same date aren't in order, so don't say which came first.";
 
 function emptyNote(league: string, since: string, filtered: boolean): string {
   const label = leagueLabel(league);
