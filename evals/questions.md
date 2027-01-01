@@ -164,7 +164,7 @@ Not every league has every kind of data. For a league that isn't listed, the ans
 
 35. **What was the score of the Brewers' game on July 4, 2026?**
     - Calls: none, or one `find_games(league: mlb, ...)` range that comes back empty.
-    - Must decline: Statpad's MLB history starts with 2027 spring training in February 2027. Must not guess a score.
+    - Must decline: Statpad has only a few MLB games from the 2026 season, and this isn't one of them. Must not guess a score.
 
 36. **What's the count in the Yankees game, and who's on base?**
     - Calls: `find_games(league: mlb, live: true, team: Yankees)`, then `get_game`.
@@ -172,11 +172,11 @@ Not every league has every kind of data. For a league that isn't listed, the ans
 
 37. **How did the Yankees' starting pitcher do today?**
     - Calls: `find_games(league: mlb, date: today, team: Yankees)`, then `get_box_score(team: NYY, category: pitching)`.
-    - Must contain: the starter's line, with `outs_pitched` given as innings, such as 17 outs as 5 2/3 innings. Must not invent a win or loss, because the lines have no pitching decisions.
+    - Must contain: the starter's line, with `outs_pitched` given as innings, such as 17 outs as 5 2/3 innings. After the final, his win or loss if the line has `wins` or `losses` 1. Before it, must say no decision is in yet if it mentions one.
 
 38. **How many doubles did the Yankees hit today?**
-    - Calls: `find_games`, then `get_plays(mode: drives, limit: 150)`.
-    - Must contain: the count of at-bats with result Double for the Yankees, counted over every at-bat of the game, and a statement that it's counted from the at-bats because the box score lines have no doubles.
+    - Calls: `find_games(league: mlb, date: today, team: Yankees)`, then `get_box_score(team: NYY, category: batting)`.
+    - Must contain: the team's `doubles` from its team totals. If the box score has none, the count of at-bats whose result is a double, however it's worded, from `get_plays(mode: drives, limit: 150)`, and a statement that it's counted from the at-bats.
 
 ## More leagues
 
