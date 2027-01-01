@@ -116,6 +116,8 @@ export const playSchema = z.object({
     .string()
     .optional()
     .describe('Soccer: what stands after a video review: goal, no_goal, penalty, no_penalty, card_upgraded, card_changed or no_red_card. It is missing on other plays and when the decision is not known, as for most reviews before December 30, 2026. Missing never means that nothing changed.'),
+  field_x: z.number().optional().describe('MLB: about where a ball in play was fielded or landed, in feet from home plate toward right field, negative toward left.'),
+  field_y: z.number().optional().describe('MLB: the same, in feet from home plate toward center field.'),
 });
 
 export type PlayView = z.output<typeof playSchema>;
@@ -272,6 +274,7 @@ export function playView(play: Play, teams: TeamIndex): PlayView {
     ...basketballText(play),
     ...hockeyText(play),
     ...soccerReview(play),
+    ...ballInPlay(play),
   });
 }
 
@@ -315,6 +318,12 @@ function hockeyText(play: Play) {
 function soccerReview(play: Play) {
   const soccer = play.soccer as Partial<Record<'review_result' | 'review_decision', string | null>> | null | undefined;
   return soccer ? { review_result: soccer.review_result ?? undefined, review_decision: soccer.review_decision ?? undefined } : {};
+}
+
+/** Where a baseball pitch put in play went, in fields `@statpad/sdk` 0.4.0's types don't have yet. The description names who scored and came in. */
+function ballInPlay(play: Play) {
+  const pitch = play.baseball?.pitch as Partial<Record<'field_x' | 'field_y', number | null>> | null | undefined;
+  return pitch ? { field_x: pitch.field_x ?? undefined, field_y: pitch.field_y ?? undefined } : {};
 }
 
 /** The basketball fields `@statpad/sdk` 0.4.0's types don't have yet. */

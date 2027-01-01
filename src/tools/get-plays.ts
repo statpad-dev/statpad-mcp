@@ -44,6 +44,9 @@ const driveSchema = z.object({
   pitcher: z.string().optional().describe('The pitcher on the mound when the at-bat ended.'),
   rbi: z.number().optional(),
   outs: z.number().optional().describe('Outs in the half-inning when the at-bat ended.'),
+  hit_location: z.string().optional().describe('Where the ball in play went, such as shortstop or left_center, whoever got the out.'),
+  home_run_distance: z.number().optional().describe("How far a home run went, in feet, as the play text reports it. Not Statcast's measurement."),
+  multi_out_play: z.string().optional().describe("double_play or triple_play. When it is missing, the result doesn't say so, which doesn't mean only one out was made, so don't count double plays from it."),
   plays: z.number().optional(),
   yards: z.number().optional(),
   first_downs: z.number().optional(),
@@ -116,7 +119,7 @@ export const getPlays = defineTool({
   name: 'get_plays',
   title: 'Get plays',
   description:
-    "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result and runs batted in, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Football plays also say what the snap was: how a pass ended, its depth and direction, a run's direction and gap, and shotgun, each left out when the text doesn't say or a penalty wiped out the play. Basketball plays give the kind of foul and turnover and whether a reviewed call stood, where the text says. Hockey plays give what a penalty was for, why play stopped and where a shot missed. Soccer's var_decision plays give whether the referee's decision stood and what stands after the review. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
+    "Get a game's play-by-play. mode recent returns the last plays, 10 by default; scoring returns the scoring plays, up to 50; drives returns football drives with team, result, yards, points and time of possession, or baseball at-bats with batter, pitcher, result, runs batted in, where the ball went, home run distance and double or triple plays, and basketball, hockey and soccer have none. Each play has the period, clock, team, description and the score after it. The description names the players. Football plays also say what the snap was: how a pass ended, its depth and direction, a run's direction and gap, and shotgun, each left out when the text doesn't say or a penalty wiped out the play. Basketball plays give the kind of foul and turnover and whether a reviewed call stood, where the text says. Hockey plays give what a penalty was for, why play stopped and where a shot missed. Soccer's var_decision plays give whether the referee's decision stood and what stands after the review. In baseball every pitch is a play, so recent plays are mostly pitches; use scoring or drives to sum up a game. Every result has seq. To follow a live game, pass that seq back as after_seq to get only the plays and live-state changes since, then pass the new seq on the next call. If the stream no longer holds after_seq, the result has resync_required and a fresh seq from a new game read.",
   input,
   output,
   async run(args, ctx) {
@@ -203,7 +206,7 @@ async function drives(args: Args, ctx: CallContext): Promise<Output> {
     return { ...result, truncated: true, hint: `Showing the last ${kept} of ${groups.data.length} ${noun}. Pass limit, up to ${MAX_DRIVES}, to read them all.` };
   }
   if (kept < views.length || groups.next_cursor !== null) {
-    return { ...result, truncated: true, hint: `Showing the last ${kept} ${noun} to fit the response size.` };
+    return { ...result, truncated: true, hint: `Showing the last ${kept} of ${groups.data.length} ${noun}, as many as fit in one answer. The earlier ones can't be read here.` };
   }
   return result;
 }
@@ -242,6 +245,7 @@ function driveView(group: PlayGroup, teams: TeamIndex, players: Map<string, stri
     pitcher: player(atBat?.pitcher_id),
     rbi: atBat?.rbi,
     outs: atBat?.outs_after,
+    ...atBatText(atBat),
     plays: drive?.play_count ?? undefined,
     yards: drive?.yards ?? undefined,
     first_downs: drive?.first_downs ?? undefined,
@@ -250,6 +254,16 @@ function driveView(group: PlayGroup, teams: TeamIndex, players: Map<string, stri
     start_clock: clock(drive?.start_clock),
     start_yardline: drive?.start_yardline ?? undefined,
     end_yardline: drive?.end_yardline ?? undefined,
+  };
+}
+
+/** What an at-bat's result says, in fields `@statpad/sdk` 0.4.0's types don't have yet. */
+function atBatText(atBat: PlayGroup['baseball']) {
+  const said = (atBat ?? {}) as { hit_location?: string | null; home_run_distance?: number | null; multi_out_play?: string | null };
+  return {
+    hit_location: said.hit_location ?? undefined,
+    home_run_distance: said.home_run_distance ?? undefined,
+    multi_out_play: said.multi_out_play ?? undefined,
   };
 }
 
